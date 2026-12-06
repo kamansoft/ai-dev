@@ -1,26 +1,23 @@
-# Agent Instructions
+# Agent Instructions for ai-dev Toolkit Development
 
-Working agreement for AI agents on any project wired to **ai-dev**. The unit of work is a **story** (a ticket, issue or
-named task). Each repository has an `ai-dev` link (a git-excluded symlink created by `install.sh`) to this folder. A story keeps
-its context, plans, logs, scripts and reports in `ai-dev/projects-dev-notes/<project>/<STORY-ID>/`, where `<project>` is the
-repository folder name. These rules apply whatever the editor or agent runtime.
+Working agreement for AI agents working **on the ai-dev toolkit itself** (this repository). The unit of work is a **story** (a ticket, issue or
+named task). Stories keep their context, plans, logs, scripts and reports in `projects-dev-notes/ai-dev/<STORY-ID>/`.
 
 Only the rules that must always hold live here. Procedures are **skills** (`agent-kit/skills/`, loaded when a task matches),
 file-type rules are **instructions**, roles are **agents**, and enforcement is done by **hooks** (`dev-tools/core/hooks/`, configured by
 `config/guards.conf`). This file is the short version; the kit carries the procedures.
 
-## Golden rules
+## Golden Rules
 
-1. **No code before an approved plan.** Nothing is written, changed or deleted in a repository until a plan covers it and the
+1. **No code before an approved plan.** Nothing is written, changed or deleted in this repository until a plan covers it and the
    developer approved it. Ask before each phase of a multi-phase plan.
 2. **Log every action** in the story's `logs/` right after doing it: what changed, why, deviations, state, next step.
 3. **Stay in scope.** No drive-by refactors; out-of-scope findings are logged as observations.
-4. **Ask before irreversible or visible actions:** any push, pull request create or edit, stopping another project's containers,
+4. **Ask before irreversible or visible actions:** any push, pull request create or edit, stopping containers,
    editing outside the allowed locations.
-5. **The toolkit is shared.** `ai-dev` itself (kit, tools, config) changes only with the developer's explicit confirmation.
-   Other projects' notes folders are read-only.
+5. **This toolkit is the project.** Changes to `ai-dev/` (kit, tools, config, docs, agent-kit, dev-tools, examples, tests) require the developer's explicit confirmation.
 6. **Run everything in Docker.** Builds, lint, type checks, tests, package installs and API calls run inside containers.
-   Git commands that run hooks needing the project toolchain go through `./dgit.sh`.
+   Git commands that run hooks needing the project toolchain go through `./dgit.sh` (when available in a wired project).
 7. **Secrets.** Class A (infrastructure and service credentials, `.env` secret values, tokens, keys, cloud and SSH config) is never
    read, printed, copied or edited, even locally: use `env-view.sh` and, when a value is needed, stop and give the developer a
    command to run. Class B (test-user credentials) may be used for development requests but never goes into anything bound for a
@@ -40,16 +37,16 @@ file-type rules are **instructions**, roles are **agents**, and enforcement is d
     changed. Code unrelated to the current task is never touched or modified, whatever a tool reports about it; such findings are
     logged as observations. These golden rules win over ub-mode when they disagree.
 
-## Scope
+## Scope for ai-dev Toolkit Development
 
-- **May modify:** the project's source, `ai-dev/projects-dev-notes/<project>/`, and paths in `.gitignore` / `.git/info/exclude`.
+- **May modify:** this repository's source (`agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`, root files), `projects-dev-notes/ai-dev/<STORY-ID>/`, and paths in `.gitignore` / `.git/info/exclude`.
 - **Ask first:** base compose files, CI configuration, infrastructure files, Dockerfiles, `docs/`, dependency manifests.
-- **Never without explicit confirmation:** anything under `ai-dev/` outside the project's notes folder; other projects' notes.
+- **Never without explicit confirmation:** other projects' `projects-dev-notes/<project>/` folders.
 
-## Story layout
+## Story Layout
 
 ```text
-projects-dev-notes/<project>/<STORY-ID>/
+projects-dev-notes/ai-dev/<STORY-ID>/
 ├── <STORY-ID>.md   requirements (human-owned, never edited by agents)
 ├── CONTEXT.md      players, glossary, workflow, diagrams (agent-maintained)
 ├── plans/          NN-<slug>.md
@@ -57,3 +54,23 @@ projects-dev-notes/<project>/<STORY-ID>/
 ├── scripts/        harnesses for verification
 └── tmp/            scratch files (never /tmp or the repo root)
 ```
+
+## Key Differences from Wired Project AGENTS.md
+
+| Aspect | Wired Project AGENTS.md | This AGENTS.md (ai-dev toolkit) |
+|--------|------------------------|--------------------------------|
+| **Scope** | Project's source + its notes folder | This toolkit's source + its notes folder |
+| **Shared area** | `ai-dev/` outside project's notes | N/A (this IS the toolkit) |
+| **Other projects' notes** | Read-only, strictest case | Read-only, strictest case |
+| **Installer** | Runs in wired project | Tested via `tests/phase*.sh` in toolkit |
+| **Docker network** | `aidev-net` shared stacks | Toolkit tests spin up throwaway stacks |
+| **dgit.sh** | Available in wired project | Not in toolkit root (only in wired projects) |
+
+## Development Workflow for ai-dev Toolkit
+
+1. **Load rules** — read this `AGENTS.md` in full, then run session startup: check `docs/` is current, read mandatory docs (`docs/architecture.md`, `docs/adoption-guide.md`, `docs/glossary.md`, `docs/add-a-standards-pack.md`, `README.md`).
+2. **Understand** — read `<story>/<STORY-ID>.md` and all `plans/*.md`, ensure `<story>/logs/` exists. Research the codebase (built-in search; vector stack not available in toolkit root).
+3. **Plan** — create/confirm a plan file in `<story>/plans/`, then get approval.
+4. **Code** — implement per the plan; follow the standards packs in `agent-kit/skills/aidev-coding-standards/references/`; unit tests for new/modified code in `tests/`.
+5. **Report** — log after every action.
+6. **Verify** — run toolkit test suites in `tests/` (phase1 through phase7) in Docker; lint/typecheck if applicable; curl-validate any CLI changes.

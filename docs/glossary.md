@@ -5,6 +5,7 @@ Alphabetical. Each entry says what the thing is, why it exists, and where to loo
 | Term | Meaning |
 | --- | --- |
 | **Agent** | A role an AI assistant plays, with its own tools and limits: `aidev-planner`, `aidev-implementer`, `aidev-verifier` (`agent-kit/agents/`). |
+| **AI Fluency 4D Framework** | Anthropic's framework for human-AI collaboration with four competencies: Delegation, Description, Discernment, Diligence. See [ai-fluency-4d-compliance.md](ai-fluency-4d-compliance.md) for how ai-dev operationalizes it. |
 | **Alias** | The name a project has on the shared network (`aidev-net`), by default its repository folder name. Other projects call it as `http://<alias>:<port>`. |
 | **Approval window** | A time-limited permission, opened by the developer with `approve.sh` after approving a plan, during which source edits no longer ask. The agent cannot write it. |
 | **Class A, B, C** | How sensitive a value is. **A**: infrastructure and service secrets (keys, tokens, `.env` secrets, generated passwords): never read, printed or copied by an agent. **B**: test-user credentials: readable for development requests, never put in anything that leaves the machine. **C**: metadata (names, ports): free. |
@@ -21,7 +22,7 @@ Alphabetical. Each entry says what the thing is, why it exists, and where to loo
 | **Language** | `nestjs-typescript`, `typescript`, `python`, `php` or `none`; decides the standards pack and the folder the vector stack indexes. |
 | **MCP** | Model Context Protocol: how an editor's agent calls tools such as code search and memory. The vector stack provides three MCP servers. |
 | **Mutation testing (mutator)** | Changes one operator at a time (a mutant, e.g. `<` to `<=`) and runs the tests. *Killed*: a test failed (good). *Survived*: no assertion noticed. *Uncovered*: no test reaches the line. The gate wants 0 survived and 0 uncovered in changed functions (`ub.sh mutate`). |
-| **Notes folder** | `projects-dev-notes/<project>/`: where stories, logs and reports of a project live. Git-ignored in the toolkit; read-only for other projects' agents. |
+| **Notes folder** | `projects-dev-notes/<project>/`: where stories, logs and reports of a project live. Git-ignored in the toolkit; read-only for other projects' agents. For toolkit development, the notes folder is `projects-dev-notes/ai-dev/`. |
 | **Planner hard limit** | The planner may read freely but write only inside its project's notes folder, enforced by a hook. |
 | **Probe** | A throwaway container with `curl`, `jq` and `python3` that joins the application's network namespace, so calls and JSON handling happen in Docker. |
 | **Profile** | What kind of repository this is: `compose-app`, `terraform`, `library`, `node`, `python`, `php`, `plain`. Decides what the installer sets up. |

@@ -3,6 +3,8 @@
 A **standards pack** tells agents how to write code in one language: a digest of the language's public standards, the tools that enforce them, and the
 mistakes reviewers flag. Adding one touches seven places. The list below is the whole job; the existing packs are the template.
 
+For how standards packs relate to the AI Fluency 4D Framework, see [ai-fluency-4d-compliance.md](ai-fluency-4d-compliance.md#2-description-effectively-describing-goals-to-prompt-useful-ai-behaviors).
+
 ```mermaid
 flowchart LR
   S["1 language setting<br/>templates/languages/&lt;lang&gt;.env"] --> D["2 detection<br/>profile.sh"]

@@ -1,6 +1,6 @@
 # ai-dev: architecture and inner workings
 
-Verified against the code on 2026-11-21. The real guard decisions in [section 12](#12-live-evidence-real-guard-decisions) were produced by running the hooks, not written by hand.
+Verified against the code on 2026-12-06. The real guard decisions in [section 12](#12-live-evidence-real-guard-decisions) were produced by running the hooks, not written by hand.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Verified against the code on 2026-11-21. The real guard decisions in [section 12
 
 **Who it is for:** a new developer, a reviewer from another team, or an agent in a later session. It assumes you know Docker and git, and nothing about this toolkit.
 
-**Not covered:** the business code of any repository, and the content of the coding standards (see the [standards index](../agent-kit/skills/aidev-coding-standards/references/standards-index.md)). Task-oriented steps are in the [adoption guide](adoption-guide.md); terms are in the [glossary](glossary.md).
+**Not covered:** the business code of any repository, and the content of the coding standards (see the [standards index](../agent-kit/skills/aidev-coding-standards/references/standards-index.md)). Task-oriented steps are in the [adoption guide](adoption-guide.md); terms are in the [glossary](glossary.md); AI Fluency 4D compliance analysis is in [ai-fluency-4d-compliance.md](ai-fluency-4d-compliance.md).
 
 **Story link:** this toolkit was built as story `AI-DEV-GENERIC` (phases 0 to 6). This file is a standing reference, not a story artifact.
 
@@ -43,6 +43,17 @@ Teams that use AI assistants on real repositories hit the same problems:
 - rules written as text are sometimes ignored.
 
 ai-dev is **one folder per machine** that gives every repository the same agents, skills, guards, shared services and story notes, **without adding a single tracked file to any repository**.
+
+### 1.2 Two AGENTS.md files, two scopes
+
+This toolkit contains two `AGENTS.md` files with different scopes:
+
+| File | Scope | Purpose |
+|------|-------|---------|
+| `AGENTS.md` (root) | **Working on the ai-dev toolkit itself** | Rules for agents modifying `agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`, and `projects-dev-notes/ai-dev/` |
+| `agent-kit/AGENTS.md` (symlinked as `.github/AGENTS.md` in wired repos) | **Working in a wired repository** | Rules for agents working on *that repository's* source code, using the shared toolkit |
+
+This document describes the architecture that serves **both** scopes. The wired-repository AGENTS.md is in `agent-kit/AGENTS.md` and is linked into wired repos by the installer.
 
 ---
 
@@ -156,6 +167,11 @@ All published ports bind to `127.0.0.1`, so nothing is exposed to the local netw
 | [`aidev-planner`](../agent-kit/agents/aidev-planner.agent.md) | First, for a new story. | Read and research; write only under `projects-dev-notes/<project>/`. | Change source, run write commands. Enforced by its own hook. |
 | [`aidev-implementer`](../agent-kit/agents/aidev-implementer.agent.md) | After the developer approves a plan. | Edit source inside an approval window, run tools in Docker, commit through `dgit.sh`. | Merge, push without asking, use host tooling. |
 | [`aidev-verifier`](../agent-kit/agents/aidev-verifier.agent.md) | After implementation. | Run checks, log everything, write reports. | Fix code. It reports failures back. |
+
+**For toolkit development (root `AGENTS.md`)**, the same three agents operate but with a different scope:
+- `aidev-planner`: plans stories in `projects-dev-notes/ai-dev/<STORY-ID>/` (toolkit's own notes folder)
+- `aidev-implementer`: modifies toolkit source (`agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`)
+- `aidev-verifier`: runs toolkit test suites (`tests/phase*.sh`) in Docker, validates CLI changes
 
 ### 4.5 Stores of state
 
@@ -508,13 +524,22 @@ flowchart LR
   H --> M["Human review and merge"]
 ```
 
-Rules that do not bend (from [AGENTS.md](../AGENTS.md)):
+Rules that do not bend (from [`AGENTS.md`](../AGENTS.md) for toolkit development and [`agent-kit/AGENTS.md`](../agent-kit/AGENTS.md) for wired repositories):
 
+**For wired repositories** (using `agent-kit/AGENTS.md`):
 - No code before an approved plan. Approval is two things: the developer's yes, and `approve.sh`, which writes an expiry timestamp. The agent cannot write that marker (guard G1).
 - Every action is logged straight away in `<STORY-ID>/logs/`.
 - Pushes and pull request writes need a fresh yes each time. Merging is never done by an agent. Automated assistant reviews are not requested by agents.
 - Commits go through `./dgit.sh` with a Conventional Commit subject `type(scope): TICKET summary` (72 characters at most), staging files by name.
 - A conflict between the docs and the request goes to an inconsistency file. The agent waits.
+
+**For toolkit development** (using root `AGENTS.md`):
+- No code before an approved plan in `projects-dev-notes/ai-dev/<STORY-ID>/plans/`.
+- Every action is logged in the story's `logs/`.
+- Pushes and pull request writes need a fresh yes each time. Merging is never done by an agent.
+- Commits use Conventional Commit subject `type(scope): TICKET summary` with body explaining why, what changed, how proved.
+- Protected files in `config/guards.conf` and human-owned story files (`<STORY-ID>.md`, human plans) are never modified.
+- Toolkit test suites (`tests/phase*.sh`) run in Docker for verification.
 
 ### 11.3 The guards
 

@@ -68,6 +68,22 @@ Next: [the adoption guide](docs/adoption-guide.md) (vector stack, MCP, working a
    development requests; class C (metadata) is free.
 7. **Write for a reader with no context.** Every artifact explains its players, concepts and workflow, with diagrams.
 
+## AI Fluency 4D Framework Compliance
+
+The ai-dev toolkit **operationalizes the Anthropic AI Fluency 4D Framework** (Delegation, Description, Discernment, Diligence) as executable architecture with enforcement and auditability. See the detailed analysis: [AI Fluency 4D Compliance](docs/ai-fluency-4d-compliance.md).
+
+| 4D Competency | How ai-dev Implements It |
+|---------------|--------------------------|
+| **Delegation** | Three specialized agents (`aidev-planner`, `aidev-implementer`, `aidev-verifier`) with non-overlapping roles and hook-enforced hard limits; profile/language detection loads only relevant skills; approval gate before any code change. |
+| **Description** | Structured plan templates, agent specifications, skill triggers, ub-mode method, Docker-only launchers, guard rules as performance specs, language-specific coding standards packs. |
+| **Discernment** | Quality gates on changed functions (CRAP < 10, no duplicate ≥ 0.8, 0 survived/uncovered mutants); behaviour tests required; standards review of diffs; full HTTP transcripts in acceptance reports; log every action; architecture diagram validation; guard decisions on every tool call. |
+| **Diligence** | Self-contained toolkit (own network, ports, data); nothing tracked changes; secrets never read by agents (Class A denied by guard G2); everything runs in Docker; complete audit trails; self-contained reports; human gates for push/PR/merge; protected files never modified. |
+
+The three modes of human-AI interaction map directly to ai-dev workflows:
+- **Automation** → `aidev-implementer`, `ub.sh gate`, `probe.sh`
+- **Augmentation** → `aidev-planner` + developer, `aidev-verifier` + developer
+- **Agency** → Skills (`aidev-vector-stack`, `aidev-quality-gates`, `aidev-architecture-diagrams`) configuring persistent AI capabilities
+
 ## Layout
 
 ```text

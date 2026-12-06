@@ -24,6 +24,8 @@ repository's profile and language). Nothing here is copied into a repository and
 A rule that matters is written once in prose (so people and agents understand it) and once in a hook (so it holds). The hook
 reads `config/guards.conf`; the repository decides what is protected, secret, protected-branch or ask-first.
 
+**Note:** The `AGENTS.md` referenced here is the one linked into wired repositories (this folder's AGENTS.md would be symlinked as `.github/AGENTS.md`). For toolkit development, a different AGENTS.md lives at the toolkit root.
+
 ## Standards packs
 
 `skills/aidev-coding-standards/references/` holds digests of **public** standards (NestJS and TypeScript, Python, PHP), each with its

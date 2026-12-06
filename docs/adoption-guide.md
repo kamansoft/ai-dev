@@ -1,7 +1,7 @@
 # Adoption guide
 
 For someone who has never seen ai-dev. It takes you from "I have a repository" to "agents plan, implement and verify a story in it, and
-every step is on paper". Terms you do not know are in the [glossary](glossary.md).
+every step is on paper". Terms you do not know are in the [glossary](glossary.md). For how ai-dev operationalizes the Anthropic AI Fluency 4D Framework, see [ai-fluency-4d-compliance.md](ai-fluency-4d-compliance.md).
 
 ## 1. What you get, and what it will not do
 
@@ -104,6 +104,19 @@ nothing tracked changes. Details: [the workbench README](../dev-tools/workbench/
 
 What the guards stop (and why) is in [`config/guards.conf`](../config/guards.conf) and the [glossary](glossary.md#guards). Add your own protected files,
 secret paths, protected branches and host-tool exceptions to `config/guards.local.conf` (git-ignored).
+
+### 4.1 Working on the ai-dev toolkit itself
+
+If you are developing **on the ai-dev toolkit** (this repository), the workflow is similar but with these differences:
+
+- **AGENTS.md**: Use the root `AGENTS.md` (not `agent-kit/AGENTS.md`), which is for toolkit development
+- **Story notes**: Stories live in `projects-dev-notes/ai-dev/<STORY-ID>/` (not `<project>/`)
+- **Scope**: You may modify `agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`, root files
+- **Verification**: Run toolkit test suites `tests/phase1-verify.sh` through `tests/phase7-quality.sh` in Docker
+- **No dgit.sh**: The toolkit root doesn't have `dgit.sh` (only wired projects do)
+- **No compose-app**: Toolkit tests spin up throwaway stacks, not a persistent application
+
+See `AGENTS.md` (root) for the complete toolkit development workflow.
 
 ## 5. Keep it healthy
 
