@@ -1,0 +1,3 @@
+# project	alias	api	health
+# Host-port registry for this machine (copy to ports.tsv; install.sh appends one row per wired project).
+# Ports come from AIDEV_API_PORT_RANGE and AIDEV_HEALTH_PORT_RANGE in config/ai-dev.env. Tab-separated.

@@ -1,0 +1,34 @@
+[project]
+name = "python-api"
+version = "0.1.0"
+description = "Sample Python API for ai-dev: /health, /db (Postgres + pgvector) and /peers/<alias>"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.2"]
+
+[project.optional-dependencies]
+dev = ["mypy>=2.4", "pytest>=9", "ruff>=0.17"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["B", "D", "E", "F", "I", "UP"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest]
+testpaths = ["tests"]

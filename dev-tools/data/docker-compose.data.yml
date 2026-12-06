@@ -1,0 +1,68 @@
+# docker-compose.data.yml: the shared data stack of ai-dev, standalone. Started by bin/up.sh (never by hand: the script creates the
+# network and the password file first and passes the project name).
+#
+# Services
+#   postgres   Postgres with pgvector. ONE instance, ONE database per project (bin/seed.sh creates them). Reachable by every wired
+#              project as `<prefix>-postgres:5432` on the shared network, and from the host on 127.0.0.1:${AIDEV_POSTGRES_PORT}.
+#   redis      optional, profile `redis`:    <prefix>-redis:6379, host 127.0.0.1:${AIDEV_REDIS_PORT}
+#   dynamodb   optional, profile `dynamodb`: <prefix>-dynamodb:8000, host 127.0.0.1:${AIDEV_DYNAMODB_PORT} (in memory)
+# Names, ports and the image come from config/ai-dev.env; the defaults below are the same values.
+# The Postgres password is generated on first start into env/data.env (class A: never opened by agents).
+
+name: aidev-data
+
+services:
+  postgres:
+    container_name: ${AIDEV_PREFIX:-aidev}-postgres
+    image: ${AIDEV_POSTGRES_IMAGE:-pgvector/pgvector:pg17}
+    env_file:
+      - ./env/data.env
+    ports:
+      - "127.0.0.1:${AIDEV_POSTGRES_PORT:-25432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      shared:
+        aliases:
+          - ${AIDEV_PREFIX:-aidev}-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    profiles: ["redis"]
+    container_name: ${AIDEV_PREFIX:-aidev}-redis
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${AIDEV_REDIS_PORT:-26379}:6379"
+    networks:
+      shared:
+        aliases:
+          - ${AIDEV_PREFIX:-aidev}-redis
+    restart: unless-stopped
+
+  dynamodb:
+    profiles: ["dynamodb"]
+    container_name: ${AIDEV_PREFIX:-aidev}-dynamodb
+    image: amazon/dynamodb-local:2.5.2
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    ports:
+      - "127.0.0.1:${AIDEV_DYNAMODB_PORT:-28000}:8000"
+    networks:
+      shared:
+        aliases:
+          - ${AIDEV_PREFIX:-aidev}-dynamodb
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    name: ${AIDEV_PREFIX:-aidev}-pgdata
+
+networks:
+  shared:
+    name: ${AIDEV_NETWORK:-aidev-net}
+    external: true

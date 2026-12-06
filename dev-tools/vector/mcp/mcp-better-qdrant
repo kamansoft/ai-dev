@@ -1,0 +1,8 @@
+#!/bin/sh
+# mcp-better-qdrant --project <name>: general Qdrant server (collections are passed per tool call; --project is validated so every client
+# entry looks the same).
+. /usr/local/lib/mcp-project.sh "$@"
+export DEFAULT_EMBEDDING_SERVICE=ollama
+export OLLAMA_ENDPOINT="$OLLAMA_URL"
+export OLLAMA_MODEL="$EMBED_MODEL"
+exec node /opt/better-qdrant/node_modules/.bin/better-qdrant-mcp-server

@@ -1,0 +1,4 @@
+#!/bin/sh
+# index-project <project> <container-path>: run the code search server's `index_codebase` for one project and wait for it to finish
+# (the stdio server is kept alive until the tool call returns). INDEX_IGNORE_PATTERNS (JSON array) lists what must not be indexed.
+exec node /usr/local/lib/index-project.js "$@"

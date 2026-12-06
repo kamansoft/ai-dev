@@ -1,0 +1,9 @@
+#!/bin/sh
+# mcp-qdrant --project <name>: the code search server, scoped to the project's collection (<prefix>-<name>).
+. /usr/local/lib/mcp-project.sh "$@"
+export QDRANT_COLLECTION_NAME="$COLLECTION"
+export EMBEDDING_PROVIDER=ollama
+export EMBEDDING_BASE_URL="$OLLAMA_URL"
+export EMBEDDING_MODEL="$EMBED_MODEL"
+export CODE_CHUNK_SIZE=1500
+exec node /opt/qdrant-mcp-server/build/index.js

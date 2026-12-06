@@ -1,0 +1,53 @@
+# index-excludes.txt: files and folders that must never become vectors. One pattern per line, '#' starts a comment.
+# Passed to the code indexer before chunking, on top of its own defaults (.git, node_modules, dist, .env, .env.*). A project adds its own
+# with AIDEV_INDEX_EXCLUDES_EXTRA in its project.env (comma-separated). Patterns are matched by name or path glob.
+
+# Environment and credentials
+.env*
+*.tfvars
+*.tfstate
+*.tfstate.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.ovpn
+id_rsa*
+id_ed25519*
+credentials
+.npmrc
+.netrc
+.pypirc
+auth.json
+service-account*.json
+data.env
+database.env
+local-dev/env
+projects-dev-notes
+ai-dev
+
+# Data dumps
+*.csv
+*.sqlite
+*.db
+
+# Dependencies and build output (large, and not the project's own code)
+node_modules
+vendor
+.venv
+venv
+__pycache__
+.pytest_cache
+dist
+coverage
+.terraform
+
+# Lock files
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+composer.lock
+poetry.lock
+Pipfile.lock
+Pulumi.*.yaml

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# wb-init — fill the shared tools volume /opt/ub (runs INSIDE the workbench, as root; idempotent).
+#   wb-init            install what is missing
+#   wb-init --update   reinstall the tools at the pinned commits
+# For each libc (musl for Alpine app images, glibc for Debian/Ubuntu ones) it installs a self-contained
+# Python (python-build-standalone, via uv) and crapper + dryer + mutator into that Python's own
+# site-packages, then writes one launcher per tool in /opt/ub/bin that picks the matching Python.
+# Versions come from the environment (dev-tools/workbench/versions.env, passed by ub.sh).
+set -euo pipefail
+: "${UB_PYTHON:?}" "${UB_CRAPPER_SHA:?}" "${UB_DRYER_SHA:?}" "${UB_MUTATOR_SHA:?}"
+UPDATE=false; [[ "${1:-}" == "--update" ]] && UPDATE=true
+SRC=/opt/ub/src
+mkdir -p "$SRC" /opt/ub/bin
+
+checkout() { # <name> <sha>; exit 0 when the checkout changed
+  [[ -d "$SRC/$1/.git" ]] || git clone -q "https://github.com/unclebob/$1.git" "$SRC/$1"
+  [[ "$(git -C "$SRC/$1" rev-parse HEAD)" == "$2" ]] && return 1
+  git -C "$SRC/$1" fetch -q origin
+  git -C "$SRC/$1" checkout -q "$2"
+}
+changed=false
+checkout crapper "$UB_CRAPPER_SHA" && changed=true
+checkout dryer "$UB_DRYER_SHA" && changed=true
+checkout mutator "$UB_MUTATOR_SHA" && changed=true
+
+for libc in musl gnu; do
+  uv python install -q "cpython-$UB_PYTHON-linux-x86_64-$libc"
+  py="$(find /opt/ub/python -maxdepth 1 -name "cpython-$UB_PYTHON*-linux-x86_64-$libc" | sort | tail -n1)"
+  [[ -n "$py" ]] || { echo "[wb-init] no $libc Python found" >&2; exit 1; }
+  ln -sfn "$py" "/opt/ub/py-$libc"
+  site="$(find "$py/lib" -maxdepth 2 -name site-packages -type d | head -n1)"
+  if [[ "$changed" == "false" && "$UPDATE" == "false" && -d "$site/crapper" && -d "$site/mutator" && -d "$site/dryer" ]]; then
+    echo "[wb-init] $libc: tools present"; continue
+  fi
+  if [[ $libc == musl ]]; then
+    # No musl wheel is published for tree-sitter-language-pack: it is compiled once, with the musl
+    # Python (this image is Alpine). Compilers are added to this throwaway container only.
+    command -v cc >/dev/null || apk add --no-cache -q build-base
+    uv pip install -q --target "$site" --python "$py/bin/python3" "$SRC/crapper" "$SRC/dryer" "$SRC/mutator"
+  else
+    uv pip install -q --target "$site" --python-version "$UB_PYTHON" --python-platform x86_64-manylinux_2_34 \
+      "$SRC/crapper" "$SRC/dryer" "$SRC/mutator"
+  fi
+  echo "[wb-init] $libc: tools installed"
+done
+
+for tool in crapper dryer mutator; do
+  cat > "/opt/ub/bin/$tool" <<SH
+#!/bin/sh
+# Picks the Python that matches this container's C library (written by wb-init).
+# The musl loader is the one reliable signal (hardened Alpine images have neither /etc/alpine-release nor ldd).
+# Pure shell (no ls/grep): some hardened images ship only a shell.
+L=gnu; for f in /lib/ld-musl-*; do [ -e "\$f" ] && L=musl; done
+exec /opt/ub/py-\$L/bin/python3 -m $tool "\$@"
+SH
+  chmod 0755 "/opt/ub/bin/$tool"
+done
+rm -rf "${UV_CACHE_DIR:-/tmp/uv-cache}"
+printf '%s\n' "UB_PYTHON=$UB_PYTHON" "UB_CRAPPER_SHA=$UB_CRAPPER_SHA" "UB_DRYER_SHA=$UB_DRYER_SHA" "UB_MUTATOR_SHA=$UB_MUTATOR_SHA" > /opt/ub/tools.lock
+chmod -R a+rX /opt/ub
+echo "[wb-init] volume: $(du -sh /opt/ub | cut -f1)"

@@ -1,0 +1,32 @@
+# docker-compose.override.ub.yaml — LOCAL ONLY, git-excluded ("docker-compose.override*").
+# Rendered for {{PROJECT_NAME}} by ai-dev/dev-tools/workbench/lib/ub-compose.sh (ub.sh / install.sh)
+# from ai-dev/dev-tools/workbench/templates/docker-compose.override.ub.yaml.tmpl. Do not edit:
+# change the UB_* knobs in local-dev/project.env and run `ub.sh compose --refresh`.
+#
+# The `ub` service is the project's OWN application image (extended from the tracked compose file, never rebuilt)
+# plus the shared workbench tools volume, read-only. crapper and mutator run the project's tests here, so they get
+# the project's Node / Python and its dependencies. Compose loads this file only when ub.sh asks for it.
+services:
+  ub:
+    extends:
+      file: {{COMPOSE_BASE}}
+      service: {{SERVICE}}
+    build: !reset null
+    image: {{APP_IMAGE}}
+    pull_policy: never
+    profiles: [ub]
+    ports: !reset []
+    depends_on: !reset []
+    healthcheck: { disable: true }
+    command: ["true"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment: { HOME: /tmp }
+    working_dir: {{WORKDIR}}
+    volumes: !override
+      - { type: bind, source: ., target: {{WORKDIR}} }
+      {{KEEP_VOLUMES}}
+      - { type: volume, source: ub-tools, target: /opt/ub, read_only: true }
+      - { type: volume, source: ub-node, target: /node_modules }
+volumes:
+  ub-tools: { external: true, name: {{TOOLS_VOLUME}} }
+  ub-node: { name: {{NODE_VOLUME}} }

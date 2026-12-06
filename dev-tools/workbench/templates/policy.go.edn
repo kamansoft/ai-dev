@@ -1,0 +1,8 @@
+;; Starter uml-viewer policy for a Go module (copy to local-dev/uml/<project>.policy.edn and edit).
+;; :src is the folder that holds go.mod; package directories are the tree.
+{:title "<project>"
+ :src "."
+ :lang :go
+ :prefix "<module name>"
+ :hierarchical true
+ :foreign [fmt os]}

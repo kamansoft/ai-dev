@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "python3 ./ai-dev/dev-tools/core/hooks/aidev-guards.py",
+        "timeout": 10
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "python3 ./ai-dev/dev-tools/core/hooks/aidev-guards.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

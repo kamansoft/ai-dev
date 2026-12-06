@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+ai-dev
+.github
+dgit.sh
+docker-compose.override*
+.env
+.env.*

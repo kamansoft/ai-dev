@@ -1,0 +1,14 @@
+;; Starter uml-viewer policy for a TypeScript service (copy to local-dev/uml/<project>.policy.edn and edit).
+;; The namespace tree IS the source tree: do not invent layers here; use :proposals for what-if groupings.
+;; :levels lists top-level folders from INNER (domain, shared) to OUTER (controllers, main); a dependency
+;; from an inner level to an outer one is a dependency-rule violation and is drawn red.
+{:title "<project>"
+ :src "src"
+ :lang :typescript
+ :prefix "<project short name>"
+ :hierarchical true
+ :foreign [at.nestjs express zod]
+ :levels [[domain shared]
+          [services]
+          [controllers]
+          [main app]]}

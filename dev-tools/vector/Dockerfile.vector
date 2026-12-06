@@ -1,0 +1,79 @@
+# Dockerfile.vector: Qdrant + three MCP servers in ONE shared dev container (standalone, built from public sources).
+#
+# One container per machine, shared by every wired project. Isolation is per project:
+#   - Qdrant:  one collection per project, named  <prefix>-<project>
+#   - aperio:  one SQLite memory/wiki database per project, at /data/aperio/<project>/aperio.db
+#
+# Base image: qdrant/qdrant:v1.16.3 (Debian trixie). Added:
+#   - Node.js 20 (Debian) for the Qdrant MCP servers: their tree-sitter addon does not build on 24
+#   - Node.js 24 (official tarball, /opt/node24) for aperio, which needs >= 24 (on 20 its better-sqlite3 segfaults at start)
+#   - qdrant-mcp-server (fork, branch copilot-compatibility) + a build-time patch so the collection name can be set with
+#     QDRANT_COLLECTION_NAME; the build fails when the patch does not apply
+#   - better-qdrant-mcp-server (npm package)
+#   - aperio (main branch, entrypoint mcp/index.js)
+# The upstream sources are NOT pinned to a commit: rebuild only when you intend to take their latest (README, "Supply chain").
+#
+# MCP servers are started on demand from the editor:  docker exec -i <prefix>-vector mcp-<name> --project <project>
+# The wrappers in /usr/local/bin (see ./mcp/) resolve environment clashes between the servers and apply the per-project scoping.
+
+FROM qdrant/qdrant:v1.16.3
+
+USER root
+
+ARG NODE_MAJOR=24
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl \
+      git \
+      ca-certificates \
+      xz-utils \
+      nodejs \
+      npm \
+      python3 \
+      build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in amd64) a=x64 ;; arm64) a=arm64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac; \
+    base="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x"; \
+    f="$(curl -fsSL "$base/SHASUMS256.txt" | awk -v a="linux-$a.tar.xz" '$2 ~ a {print $2; exit}')"; \
+    mkdir -p /opt/node24; \
+    curl -fsSL "$base/$f" | tar -xJ -C /opt/node24 --strip-components=1; \
+    /opt/node24/bin/node -v
+
+# Upstream names the collection after a hash of the git remote / path. When QDRANT_COLLECTION_NAME is set (by the mcp-qdrant wrapper)
+# that explicit name wins, so each project gets a readable, deterministic collection.
+WORKDIR /opt/qdrant-mcp-server
+RUN git clone --depth 1 --branch copilot-compatibility \
+      https://github.com/lemyskaman/qdrant-mcp-server.git . \
+    && sed -i '/private async getCollectionName(path: string): Promise<string> {/a\    if (process.env.QDRANT_COLLECTION_NAME) {\n      return process.env.QDRANT_COLLECTION_NAME;\n    }' src/code/indexer.ts \
+    && grep -q 'process.env.QDRANT_COLLECTION_NAME' src/code/indexer.ts \
+    && npm install \
+    && npm run build \
+    && grep -q 'QDRANT_COLLECTION_NAME' build/code/indexer.js
+
+WORKDIR /opt/better-qdrant
+# The CUDA build of onnxruntime-node is skipped on purpose: embeddings come from Ollama or run on the CPU, and its download URL has gone away.
+RUN npm init -y && npm install --onnxruntime-node-install-cuda=skip better-qdrant-mcp-server
+
+# No build step: mcp/index.js is the entrypoint. The embedding model (~322 MB) downloads at first use into /root/.cache/aperio (a volume).
+WORKDIR /opt/aperio
+RUN git clone --depth 1 https://github.com/baiganio/aperio.git . \
+    && PATH="/opt/node24/bin:$PATH" npm install --onnxruntime-node-install-cuda=skip \
+    && sed -i 's/logger\.warning(/logger.warn(/g' db/index.js
+
+COPY mcp/mcp-project.sh /usr/local/lib/mcp-project.sh
+COPY mcp/mcp-qdrant mcp/mcp-better-qdrant mcp/mcp-aperio /usr/local/bin/
+COPY mcp/index-project.js /usr/local/lib/index-project.js
+COPY mcp/index-project /usr/local/bin/index-project
+COPY mcp/mcp-call.js /usr/local/lib/mcp-call.js
+COPY mcp/mcp-call /usr/local/bin/mcp-call
+RUN chmod +x /usr/local/bin/mcp-qdrant /usr/local/bin/mcp-better-qdrant \
+             /usr/local/bin/mcp-aperio /usr/local/bin/index-project /usr/local/bin/mcp-call \
+    && mkdir -p /data/aperio
+
+COPY vector-stack-entrypoint.sh /qdrant/vector-stack-entrypoint.sh
+RUN chmod +x /qdrant/vector-stack-entrypoint.sh
+
+WORKDIR /qdrant
+CMD ["/qdrant/vector-stack-entrypoint.sh"]

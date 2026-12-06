@@ -1,0 +1,18 @@
+# Machine-specific state
+config/*.local.env
+config/*.local.conf
+registry/ports.tsv
+dev-tools/vector/state/
+dev-tools/**/*.generated.*
+
+# Project notes are the projects' history, not part of the toolkit
+projects-dev-notes/*
+!projects-dev-notes/README.md
+
+# Scratch
+tmp/
+__pycache__/
+*.pyc
+node_modules/
+vendor/
+.venv/

@@ -1,0 +1,23 @@
+# item	kind	link_path	profiles
+# agent-kit manifest: which kit items install.sh links into a repository. Tab-separated; paths relative to agent-kit/ and to the
+# repository root; profiles is a comma list of profile names (compose-app, node, python, php, library, terraform, plain), of
+# lang:<language> tokens (nestjs-typescript, typescript, python, php, none), or *.
+skills/aidev-story-workflow	skill	.github/skills/aidev-story-workflow	*
+skills/aidev-document-writer	skill	.github/skills/aidev-document-writer	*
+skills/aidev-git-workflow	skill	.github/skills/aidev-git-workflow	*
+skills/aidev-vector-stack	skill	.github/skills/aidev-vector-stack	*
+skills/aidev-local-env	skill	.github/skills/aidev-local-env	*
+skills/aidev-coding-standards	skill	.github/skills/aidev-coding-standards	*
+skills/aidev-acceptance-evidence	skill	.github/skills/aidev-acceptance-evidence	compose-app,node,python,php
+skills/aidev-ub-mode	skill	.github/skills/aidev-ub-mode	lang:nestjs-typescript,lang:typescript,lang:python,lang:php
+skills/aidev-quality-gates	skill	.github/skills/aidev-quality-gates	lang:nestjs-typescript,lang:typescript,lang:python
+skills/aidev-architecture-diagrams	skill	.github/skills/aidev-architecture-diagrams	lang:nestjs-typescript,lang:typescript,lang:python
+instructions/aidev-ub-mode.instructions.md	instruction	.github/instructions/aidev-ub-mode.instructions.md	lang:nestjs-typescript,lang:typescript,lang:python
+instructions/aidev-golden-rules.instructions.md	instruction	.github/instructions/aidev-golden-rules.instructions.md	*
+instructions/aidev-nestjs-typescript.instructions.md	instruction	.github/instructions/aidev-nestjs-typescript.instructions.md	lang:nestjs-typescript,lang:typescript
+instructions/aidev-python.instructions.md	instruction	.github/instructions/aidev-python.instructions.md	lang:python
+instructions/aidev-php.instructions.md	instruction	.github/instructions/aidev-php.instructions.md	lang:php
+agents/aidev-planner.agent.md	agent	.github/agents/aidev-planner.agent.md	*
+agents/aidev-implementer.agent.md	agent	.github/agents/aidev-implementer.agent.md	*
+agents/aidev-verifier.agent.md	agent	.github/agents/aidev-verifier.agent.md	*
+hooks/aidev-guards.json	hook	.github/hooks/aidev-guards.json	*

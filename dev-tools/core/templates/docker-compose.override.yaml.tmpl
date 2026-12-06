@@ -1,0 +1,41 @@
+# docker-compose.override.yaml: LOCAL DEV ONLY, rendered for {{PROJECT_NAME}} by ai-dev (install.sh).
+# Docker Compose merges it on top of the tracked docker-compose.yaml, which is never edited. It is git-excluded by the managed block
+# in .git/info/exclude. install.sh never overwrites this file once it exists; `install.sh --check` reports drift in the managed
+# regions and `install.sh --refresh` rewrites only them. Everything outside the regions (project extras) is never touched.
+#
+# What it does for the application service `{{APP_SERVICE}}`:
+#   - joins the shared network {{NETWORK}} under the name `{{ALIAS}}`, so other projects reach it as http://{{ALIAS}}:{{APP_PORT}}
+#   - keeps the project's own default network, so its own databases and queues keep working
+#   - publishes the host ports from registry/ports.tsv ({{API_PORT}} and {{HEALTH_PORT}}), replacing the ports of the base file
+#   - points the Postgres variables at the shared data stack ({{PREFIX}}-postgres), database {{PGDATABASE}}; the password comes from
+#     the project's env/database.env (written by data/bin/seed.sh, class A: never print it, so do not run `docker compose config`)
+# Needs Docker Compose 2.24 or newer (the !override tag). Start the stack first, then run ai-dev/dev-tools/core/bin/run.sh up.
+
+services:
+  {{APP_SERVICE}}:
+    # >>> ai-dev managed: app >>>
+    networks:
+      default: {}
+      {{NETWORK}}:
+        aliases:
+          - {{ALIAS}}
+    ports: !override
+      - "{{API_PORT}}:{{APP_PORT}}"
+      - "{{HEALTH_PORT}}:{{APP_HEALTH_PORT}}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # <<< ai-dev managed: app <<<
+    # >>> ai-dev managed: database >>>
+    env_file:
+      - ./ai-dev/projects-dev-notes/{{PROJECT_NAME}}/local-dev/env/database.env
+    environment:
+      PGHOST: {{PREFIX}}-postgres
+      PGPORT: "5432"
+      PGDATABASE: {{PGDATABASE}}
+      PGUSER: postgres
+    # <<< ai-dev managed: database <<<
+    # ── Project extras (not managed by install.sh): add project-specific settings below ──
+
+networks:
+  {{NETWORK}}:
+    external: true

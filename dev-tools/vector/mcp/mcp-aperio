@@ -1,0 +1,18 @@
+#!/bin/sh
+# mcp-aperio --project <name>: memory and wiki server with a private SQLite database per project.
+. /usr/local/lib/mcp-project.sh "$@"
+mkdir -p "/data/aperio/${PROJECT}"
+export DB_BACKEND=sqlite
+export SQLITE_PATH="/data/aperio/${PROJECT}/aperio.db"
+# A client that disconnects during the first start leaves a 0-byte file, which aperio then mistakes for an encrypted database.
+[ -s "$SQLITE_PATH" ] || rm -f "$SQLITE_PATH"
+export EMBEDDING_PROVIDER=transformers
+export OLLAMA_MODEL=qwen2.5:3b
+export OLLAMA_BASE_URL="http://host.docker.internal:${AIDEV_OLLAMA_PORT:-11434}"
+# aperio has ONE allowed-folders list that grants read AND write (no read-only tier), so the list is only this project's notes folder
+# (/notes is the toolkit's projects-dev-notes, mounted read-write). The repository and its .env files are not listed; code is found through
+# the code search server. The working directory (always allowed by aperio) is the project's own aperio folder.
+[ -d "/notes/${PROJECT}" ] || { echo "[mcp-aperio] no notes folder /notes/${PROJECT} (run install.sh in the repository)" >&2; exit 1; }
+export APERIO_ALLOWED_PATHS="/notes/${PROJECT}"
+cd "/data/aperio/${PROJECT}"
+exec /opt/node24/bin/node /opt/aperio/mcp/index.js

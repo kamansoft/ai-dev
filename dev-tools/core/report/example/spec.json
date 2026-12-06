@@ -1,0 +1,27 @@
+{
+  "title": "Example acceptance report: EX-1 health endpoint",
+  "intro": "This example report proves that a sample service answers its health endpoint, for ticket EX-1 (an example ticket). It also shows the shape every story report follows.",
+  "tickets": ["EX-1"],
+  "env": "LOCAL",
+  "kind": "smoke",
+  "baseUrl": "http://localhost:3000",
+  "runAtUtc": "2026-01-01T12:00:00Z",
+  "seed": "none (read-only requests)",
+  "constants": { "appPort": "3000" },
+  "endpoints": ["GET /health", "GET /missing"],
+  "context": {
+    "players": [
+      { "player": "Harness", "type": "tool", "role": "sends the requests from the probe container", "docs": "ai-dev/dev-tools/core/report/README.md" },
+      { "player": "Sample service", "type": "service", "role": "answers health checks", "docs": "its own README" }
+    ],
+    "concepts": [
+      { "term": "health endpoint", "meaning": "a route that says whether the process is up; says nothing about its dependencies" }
+    ],
+    "workflow": "The harness calls the health endpoint and one unknown path, and records both answers."
+  },
+  "criteria": [
+    { "ticket": "EX-1", "criterion": "Health answers", "requires": "GET /health returns 200 with status ok", "cases": ["H1"] },
+    { "ticket": "EX-1", "criterion": "Unknown path is a 404", "requires": "an unknown path never returns 200", "cases": ["H2"] }
+  ],
+  "nonHttp": []
+}

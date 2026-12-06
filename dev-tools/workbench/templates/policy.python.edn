@@ -1,0 +1,9 @@
+;; Starter uml-viewer policy for a Python package (copy to local-dev/uml/<project>.policy.edn and edit).
+;; :src points at the folder that holds the package; :prefix is the package name.
+{:title "<project>"
+ :src "src"
+ :lang :python
+ :prefix "<package>"
+ :hierarchical true
+ :foreign [os json http urllib]
+ :levels [[domain] [services] [api]]}

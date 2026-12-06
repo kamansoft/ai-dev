@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# wb-init-uml — add uml-viewer's IR generator to the shared volume (runs INSIDE the workbench; idempotent):
+# a Java JRE (Alpine/musl build from Adoptium), the Clojure CLI and uml-viewer at the pinned commit.
+# uml-viewer declares no licence: it is cloned for local use only and never copied elsewhere.
+set -euo pipefail
+: "${UB_JRE_FEATURE:?}" "${UB_CLOJURE_CLI:?}" "${UB_UML_VIEWER_SHA:?}"
+U=/opt/ub
+mkdir -p "$U/bin" "$U/src"
+if [[ ! -x $U/jre/bin/java ]]; then
+  mkdir -p "$U/jre"
+  curl -fsSL "https://api.adoptium.net/v3/binary/latest/$UB_JRE_FEATURE/ga/alpine-linux/x64/jre/hotspot/normal/eclipse" \
+    | tar -xz -C "$U/jre" --strip-components=1
+fi
+export JAVA_HOME=$U/jre PATH=$U/jre/bin:$U/clojure/bin:$PATH
+if [[ "$("$U/clojure/bin/clojure" --version 2>/dev/null | awk '{print $NF}')" != "$UB_CLOJURE_CLI" ]]; then
+  curl -fsSL "https://github.com/clojure/brew-install/releases/download/$UB_CLOJURE_CLI/linux-install.sh" -o /tmp/clj-install.sh
+  bash /tmp/clj-install.sh --prefix "$U/clojure" >/dev/null
+fi
+[[ -d $U/src/uml-viewer/.git ]] || git clone -q https://github.com/unclebob/uml-viewer.git "$U/src/uml-viewer"
+if [[ "$(git -C "$U/src/uml-viewer" rev-parse HEAD)" != "$UB_UML_VIEWER_SHA" ]]; then
+  git -C "$U/src/uml-viewer" fetch -q origin
+  git -C "$U/src/uml-viewer" checkout -q "$UB_UML_VIEWER_SHA"
+fi
+DEPS='{:mvn/local-repo "/opt/ub/m2" :deps {uml-viewer/uml-viewer {:local/root "/opt/ub/src/uml-viewer"}}}'
+(cd /tmp && CLJ_CONFIG=$U/clj GITLIBS=$U/gitlibs clojure -Sdeps "$DEPS" -P -M -m uml-viewer.main.ir-generator)
+cat > "$U/bin/uml-ir" <<SH
+#!/bin/sh
+# uml-viewer IR generator: uml-ir <policy.edn> <out.edn> (written by wb-init-uml)
+export JAVA_HOME=$U/jre PATH=$U/jre/bin:$U/clojure/bin:\$PATH CLJ_CONFIG=$U/clj GITLIBS=$U/gitlibs
+exec clojure -Sdeps '$DEPS' -M -m uml-viewer.main.ir-generator "\$@"
+SH
+chmod 0755 "$U/bin/uml-ir"
+printf '%s\n' "UB_JRE_FEATURE=$UB_JRE_FEATURE" "UB_CLOJURE_CLI=$UB_CLOJURE_CLI" "UB_UML_VIEWER_SHA=$UB_UML_VIEWER_SHA" > "$U/uml.lock"
+chmod -R a+rX "$U"
+echo "[wb-init-uml] ready; volume: $(du -sh "$U" | cut -f1)"

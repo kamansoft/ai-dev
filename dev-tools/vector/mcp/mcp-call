@@ -1,0 +1,3 @@
+#!/bin/sh
+# mcp-call <server> <project> --list | <tool> '<json-arguments>': see mcp-call.js.
+exec node /usr/local/lib/mcp-call.js "$@"

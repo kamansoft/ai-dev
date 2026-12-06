@@ -1,0 +1,14 @@
+# {{PROJECT_NAME}}: tool state
+
+This folder is written by `ai-dev` (the installer and the launchers). It lives outside the repository and is never committed.
+
+| Path | Contents | Agents may open |
+| --- | --- | --- |
+| `project.env` | tool knobs (`AIDEV_*`), no secrets | yes |
+| `README.md` | this file | yes |
+| `env/` | runtime values for the application | **no** (class A) |
+| `tmp/` | files generated for the running target | **no** |
+| `logs/` | launcher logs | **no** |
+| `backup/` | files moved aside by the installer | **no** |
+
+Story notes (plans, logs, reports) are in the sibling folders `../<STORY-ID>/`.
