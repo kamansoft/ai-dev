@@ -1,39 +1,107 @@
 ---
 name: aidev-git-workflow
-description: How to commit, write commit messages, rebase a story branch onto the default branch, push, and open a pull request with a good description, and how to ask the developer for each remote action. Use for any commit, commit message, rebase, "update my branch", push, pull request creation or description, conflicts, or branch naming. Merging is never done by the agent.
+description: Commit, write commit messages, rebase onto default branch, push, open pull requests with good descriptions, ask developer for each remote action. Use for commit, commit message, rebase, "update my branch", push, PR creation/description, conflicts, branch naming. Merging never done by agent. Trigger keywords: "commit", "push", "pull request", "rebase", "branch", "git workflow", "commit message", "PR".
 ---
 
-# Git workflow
+# Git Workflow
 
-How-to only. Whether an action is allowed is a rule: **commits are allowed; pushes, pull request creation or edits and any other change visible to others need the developer's explicit "yes"; merging is never done by the agent; automated assistant reviews are never requested by an agent.**
+**Rules:** Commits allowed. Pushes, PR creation/edits, and any change visible to others need developer's explicit "yes". Merging never done by agent. Automated assistant reviews never requested by agent.
 
-```mermaid
-flowchart LR
-  B[type/TICKET branch] --> C[commit] --> R[rebase onto origin/default]
-  R --> P{Developer says yes?}
-  P -- no --> W[wait]
-  P -- yes --> U[push, force-with-lease if already pushed] --> PR[open or update the pull request]
-  PR --> H[A person reviews and merges]
+## Read First
+
+Before any git action:
+1. Read `AIDEV_DEFAULT_BRANCH` from `ai-dev/projects-dev-notes/<project>/local-dev/project.env`
+2. Check existing branch naming in the repository
+3. Read recent commits for message style and structure
+4. Run `./dgit.sh status` (or `git status`) to see current state
+
+## Process
+
+### Branch Naming
+```
+feat/<TICKET> | fix/<TICKET> | chore/<TICKET>
+```
+Example: `feat/PROJ-123` (prefix = change type, name = ticket id, no description suffix). Branch from default branch; keep current by rebasing.
+
+### Commit
+1. Stage files **by name**; never `git add -A` or `git add .`
+2. Run lint, typecheck, format check, tests in container; failing check blocks commit
+3. Write commit message (see format below)
+4. Commit through `./dgit.sh` when it exists (compose-app profile); plain `git` otherwise
+5. Log commit hash in story log
+
+### Rebase
+1. Rebase onto `origin/<default-branch>` (never `git pull` without `--rebase`)
+2. Resolve conflicts; run tests after rebase
+
+### Push & Pull Request
+1. Ask developer for explicit "yes" before push
+2. Push with `force-with-lease` if already pushed
+3. Open/update PR with description (see format below)
+4. Ask developer for explicit "yes" before PR creation/edit
+5. Human reviews and merges — agent never merges, never requests automated review
+
+## Output Format
+
+**Commit Message** (Conventional Commits):
+```
+type(scope): short description
+
+- What changed
+- Why it changed (if not obvious)
+```
+- Type: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`
+- Scope: affected module name
+- Short description: ≤50 chars, lowercase, present tense
+- Bullets: concise, no fluff
+- Never combine unrelated changes in one commit
+- Log each commit hash in story log
+
+**Pull Request Description**:
+```markdown
+## Summary
+<What this PR does, linked to ticket>
+
+## Changes
+- File/module: what changed
+- File/module: what changed
+
+## Testing
+- Test command run
+- Test results
+
+## Checklist
+- [ ] Lint passes
+- [ ] Typecheck passes
+- [ ] Tests pass
+- [ ] No ai-dev paths, story links, secrets, internal hostnames
+- [ ] Ticket id in title
 ```
 
-## Branches
+## Rules
 
-`feat/<TICKET>`, `fix/<TICKET>`, `chore/<TICKET>` (example `feat/PROJ-123`): prefix = change type, name = ticket id, no description suffix. Branch from the default branch and keep the branch current by rebasing. The default branch is `AIDEV_DEFAULT_BRANCH` in `ai-dev/projects-dev-notes/<project>/local-dev/project.env` (detected from `origin/HEAD` by `install.sh`).
+- Stage by name only; never `git add -A` or `git add .`
+- Run all checks in container before commit; failing check blocks commit
+- Never `git merge`, `git pull` without `--rebase`, plain `--force`, push to protected branch, `gh pr merge`
+- Never put `ai-dev/` paths, story-note links, secrets, internal hostnames in commit messages or PR text
+- Ticket ids are fine in commit messages and PR text
+- Use `./dgit.sh` when it exists (compose-app); plain `git` otherwise
+- Project can force dgit with `require-dgit yes` in `config/guards.local.conf`
 
-## Procedures
+## Out of Scope
 
-| Task | Read |
-| --- | --- |
-| Write a commit message, choose its type, commit safely | [commit messages](references/commit-messages.md) |
-| Write a pull request title and description | [pull request description](references/pr-description.md) |
-| Bring the branch up to date with the default branch | [rebase](references/rebase.md) |
-| Ask for a push or pull request | [remote actions](references/remote-actions.md) |
+This skill does NOT:
+- Merge branches (never done by agent)
+- Push without explicit developer "yes"
+- Create PR without explicit developer "yes"
+- Request automated assistant reviews
+- Write `ai-dev/` paths or story notes in commit messages/PR text
+- Decide ticket IDs (comes from story)
+- Handle `git pull` without `--rebase`
 
-## Always
+## References
 
-- Run git through `./dgit.sh` when that file exists in the repository root (the `compose-app` profile: the repository's git hooks need the toolchain that lives in its container); plain `git` otherwise. A project can also force this with `require-dgit yes` in `ai-dev/config/guards.local.conf`.
-- Stage files by name; never `git add -A` or `git add .`.
-- Run lint, typecheck, format check and tests in the container before committing; a failing check blocks the commit.
-- Never put `ai-dev/` paths, story-note links, secrets, or internal hostnames in commit messages or pull request text. Ticket ids are fine.
-- Never `git merge`, `git pull` without `--rebase`, plain `--force`, push to a protected branch, or `gh pr merge`.
-- Log each commit hash in the story log.
+- Commit messages: `references/commit-messages.md`
+- PR description: `references/pr-description.md`
+- Rebase: `references/rebase.md`
+- Remote actions: `references/remote-actions.md`

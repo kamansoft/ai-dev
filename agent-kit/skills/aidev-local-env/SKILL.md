@@ -1,49 +1,85 @@
 ---
 name: aidev-local-env
-description: How to run, stop, debug and call an application locally in Docker with the ai-dev tooling - the shared network, launchers, the shared Postgres and vector stacks, ports, curl and the probe container, and how to handle secrets and missing env values. Use when starting or debugging the app, a port or container conflict, a database or migration question, a missing .env value, or any command that would run project tooling.
+description: Run, stop, debug, and call an application locally in Docker with ai-dev tooling - shared network, launchers, shared Postgres/vector stacks, ports, curl/probe container, secrets handling. Use when starting/debugging the app, port/container conflict, database/migration question, missing .env value, or any command that would run project tooling. Trigger keywords: "run locally", "start app", "docker", "port", "probe", "curl", "database", "migration", "secrets", "environment".
 ---
 
-# Local environment
+# Local Environment
 
-Everything runs in Docker, never on the host (no `npm`, `npx`, `node`, `python`, `pip`, `composer`, `php` and the like on the host; a guard blocks them). `core` below means `ai-dev/dev-tools/core/bin/`; run commands from the repository root. Details: [launch](references/launch.md). Secrets: [secrets](references/secrets.md): **read it before touching any env value**.
+**Everything runs in Docker, never on the host.** No `npm`, `npx`, `node`, `python`, `pip`, `composer`, `php` on the host — a guard blocks them. `core` = `ai-dev/dev-tools/core/bin/`; run from repository root. Secrets: read [secrets](references/secrets.md) before touching any env value.
 
-```mermaid
-flowchart LR
-  A["Your application container"] --- N(("aidev-net<br/>shared network"))
-  N --- D[("aidev-postgres<br/>pgvector")]
-  N --- V["aidev-vector<br/>Qdrant + MCP"]
-  P["Probe container<br/>curl, jq, python"] -->|joins the application's network namespace| A
-  H["Host"] -->|"127.0.0.1 ports"| A
+## Read First
+
+Before any local env action:
+1. Read `ai-dev/projects-dev-notes/<project>/local-dev/project.env` for `AIDEV_API_PORT`, `AIDEV_HEALTH_PORT`, `AIDEV_APP_PORT`, `AIDEV_APP_ALIAS`
+2. Check `docker-compose.yml` for service names and `build:` sections
+3. Read `ai-dev/registry/ports.tsv` for this project's host ports
+4. Run `core/install.sh --check` to confirm profile
+
+## Process
+
+### Start (compose-app profile)
+1. **Shared stacks** (once per machine, only what project needs):
+   - Data: `ai-dev/dev-tools/data/bin/up.sh` (Postgres + pgvector; `--with redis,dynamodb` for those)
+   - Vector: `ai-dev/dev-tools/vector/bin/up.sh` (code index + memory, skill `aidev-vector-stack`)
+2. **Application**: `core/run.sh up` (`--build` to rebuild; `logs [service]`, `status`, `stop`, `doctor`)
+   - Creates shared network, creates project's database, starts only application service
+   - Do NOT use plain `docker compose up` — launcher prepares network and override
+3. **Verify**: `docker compose ps` or `core/run.sh status` (shows host port + network alias)
+
+### Calls & Checks
+- **Raw curl**: `docker compose exec -T <service> curl ...` (app listens on `AIDEV_APP_PORT` from `project.env`)
+- **With jq/bash/python**: `core/probe.sh sh -c 'curl -s http://localhost:<port>/<path> | jq'`
+  - Never pipe API output to `jq` on the host
+- **Lint/typecheck/test**: `docker compose exec <service> <repo-command>` (or `docker compose run --rm --no-deps <service> <cmd>` when down)
+  - Commands per language: skill `aidev-coding-standards`
+
+### Profile Decision
+| Profile | Action |
+| --- | --- |
+| `compose-app` | Full workflow above |
+| `node`, `python`, `php`, `library` | No app container: run lint/test/build in throwaway container (`docker compose run --rm --no-deps <service> <cmd>` or README container); skip launchers/ports/curl |
+| `terraform`, `plain` | Repository's validate/preview commands in container |
+
+## Output Format
+
+**Probe Command** (always use):
+```bash
+core/probe.sh sh -c 'curl -s http://localhost:<AIDEV_API_PORT>/<path> | jq'
 ```
 
-## Decide by profile
+**Status Check**:
+```bash
+core/run.sh status
+# Output: host port, network alias, container status
+```
 
-`core/install.sh --check` prints the profile.
+**Raw curl** (inside app container):
+```bash
+docker compose exec -T <service> curl -i http://localhost:<AIDEV_APP_PORT>/<path>
+```
 
-| Profile | What to run |
-| --- | --- |
-| `compose-app` | everything below: `core/run.sh`, `core/probe.sh`, `core/dgit.sh` |
-| `node`, `python`, `php`, `library` | no application container: run the repository's own lint, test and build commands inside a throwaway container (`docker compose run --rm --no-deps <service> <cmd>`, or the container the README documents); skip launchers, ports and curl sections |
-| `terraform`, `plain` | the repository's own validate or preview commands in a container |
+## Rules
 
-## Start (compose-app)
+- Everything in Docker; host tooling blocked by guard
+- Ask before: stopping another project's containers, `down --volumes`, `reset`, anything that deletes data
+- Ports bound to `127.0.0.1` only; nothing exposed to local network
+- Containers talk through `aidev-net`; host through loopback
+- Check `docker ps` before starting to avoid port conflicts
+- Missing required value / port conflict / secret printing → stop and ask (use [secrets](references/secrets.md) hand-off template)
 
-1. Shared stacks, once per machine, only the ones the project needs: `ai-dev/dev-tools/data/bin/up.sh` (Postgres + pgvector; `--with redis,dynamodb` for those) and `ai-dev/dev-tools/vector/bin/up.sh` (code index and memory, skill `aidev-vector-stack`).
-2. The application: `core/run.sh up` (`--build` to rebuild; `logs [service]`, `status`, `stop`, `doctor`). It creates the shared network, creates this project's database when the data stack is running, and starts only the application service. Do not use a plain `docker compose up`: the launcher prepares the network and the override.
-3. Check: `docker compose ps`, or `core/run.sh status` (host port and network alias).
+## Out of Scope
 
-Ask before: stopping another project's containers, `down --volumes`, `reset`, anything that deletes data.
+This skill does NOT:
+- Run host tooling (npm, node, python, pip, composer, php — blocked by guard)
+- Expose ports beyond `127.0.0.1`
+- Manage other projects' containers
+- Decide profile (comes from `install.sh --check`)
+- Handle Class A secrets (use `env-view.sh`; stop and ask developer)
+- Run plain `docker compose up` (use `core/run.sh`)
 
-## Calls and checks
+## References
 
-- Raw: `docker compose exec -T <service> curl ...` (inside the container the application listens on its own port, `AIDEV_APP_PORT` in `local-dev/project.env`).
-- With `jq`, `bash` or `python3`: `core/probe.sh sh -c 'curl -s http://localhost:<port>/<path> | jq'`. Never pipe API output to `jq` on the host.
-- Lint, typecheck, test: `docker compose exec <service> <repository command>` (or `docker compose run --rm --no-deps <service> <cmd>` when it is down). Commands per language: skill `aidev-coding-standards`.
-
-## Which port is mine
-
-Each project has its own host ports in `ai-dev/registry/ports.tsv` (written by `install.sh`, shown as `AIDEV_API_PORT` and `AIDEV_HEALTH_PORT` in `local-dev/project.env`). Check `docker ps` before starting.
-
-## Stop and ask when
-
-A required value is missing, a port or container belongs to another project, or a command would print a secret. Use the hand-off template in [secrets](references/secrets.md).
+- Launch reference: `references/launch.md`
+- Secrets reference: `references/secrets.md`
+- Coding standards (test commands): `aidev-coding-standards`
+- Vector stack: `aidev-vector-stack`

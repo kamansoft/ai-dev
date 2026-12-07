@@ -1,23 +1,40 @@
 ---
 name: aidev-coding-standards
-description: How to write and review code to the public standards of the project's language - NestJS with TypeScript, plain TypeScript, Python, PHP - and what wins when a standard and the repository disagree. Use when generating or reviewing code, adding a module, endpoint, class or test, choosing lint, format, type-check or test commands, or asked "is this per standard".
+description: Write and review code to public standards for the project's language (NestJS+TypeScript, TypeScript, Python, PHP) and resolve conflicts between pack and repository. Use when generating/reviewing code, adding modules/endpoints/classes/tests, choosing lint/format/type-check/test commands, or when user asks "is this per standard", "follow standards", "code style", "lint", "naming conventions".
 ---
 
-# Coding standards
+# Coding Standards
 
-Each pack is a **digest of public, widely used standards** (official documentation, PEPs, PHP-FIG, the tools' own docs), with its sources, the version seen and the date. Open only the pack that matches the project; the language comes from `AIDEV_LANGUAGE` in `ai-dev/projects-dev-notes/<project>/local-dev/project.env` (set by `install.sh`).
+Apply the correct public standards pack for the project's language. The pack is a digest of official documentation with sources, versions seen, and date. Language comes from `AIDEV_LANGUAGE` in `ai-dev/projects-dev-notes/<project>/local-dev/project.env` (set by `install.sh`).
 
-| `AIDEV_LANGUAGE` | Read |
+| `AIDEV_LANGUAGE` | Read Pack |
 | --- | --- |
-| `nestjs-typescript` | [NestJS + TypeScript](references/nestjs-typescript.md), which builds on [TypeScript](references/typescript.md) |
+| `nestjs-typescript` | [NestJS + TypeScript](references/nestjs-typescript.md) (builds on [TypeScript](references/typescript.md)) |
 | `typescript` | [TypeScript](references/typescript.md) |
 | `python` | [Python](references/python.md) |
 | `php` | [PHP](references/php.md) |
-| `none` | the repository's own conventions only |
+| `none` | Repository's own conventions only |
 
-Sources, versions and what to re-check: [standards index](references/standards-index.md). The file-type instructions (`aidev-nestjs-typescript`, `aidev-python`, `aidev-php`) carry the most-broken rules into every edit of that language.
+Sources, versions, re-check items: [standards index](references/standards-index.md). File-type instructions (`aidev-nestjs-typescript`, `aidev-python`, `aidev-php`) inject most-broken rules into every edit.
 
-## Precedence: standard, repository, decision
+## Read First
+
+Before writing or reviewing code:
+1. Read the project's `docs/standards/` if it exists (wins for that project)
+2. Read `package.json`, `pyproject.toml`, or `composer.json` + lockfile for installed versions (installed versions beat the pack)
+3. Read the correct standards pack for the language (see table above)
+4. Check existing code in the repository for WHERE patterns (folder structure, file placement)
+
+## Process
+
+1. **Determine applicable standard**: Use flowchart below. The standard decides HOW (naming, types, errors, validation, tests); the repository decides WHERE (folders, file placement). In doubt, follow the repository.
+2. **Write code** following the pack; cite rules in log as `<pack> > <rule number>` (e.g., `typescript.md > 3.2`).
+3. **Run enforcement commands** from the pack's `Enforcement` section in the container (skill `aidev-local-env`).
+4. **Review diff**: Log `file - rule - ok / deviation` for each changed file; fix deviations or record why.
+5. **Never change existing code** to match the pack unless the story asks for it (scope rule).
+6. **Commit/PR text**: Use `aidev-git-workflow`.
+
+## Precedence Flowchart
 
 ```mermaid
 flowchart TD
@@ -25,31 +42,61 @@ flowchart TD
   K0 -- yes --> D0[It wins for that project: read it first]
   K0 -- no --> K1{Story or developer decision says otherwise?}
   D0 --> K1
-  K1 -- yes --> D1[Follow it and cite it in the log]
+  K1 -- yes --> D1[Follow it and cite in log]
   K1 -- no --> K2{About HOW: naming, types, errors, validation, tests?}
+  D1 --> K2
   K2 -- yes --> D2[Follow the pack]
-  K2 -- no, WHERE: folders, file placement --> D3[Follow the existing repository pattern]
+  K2 -- no, WHERE: folders, file placement --> D3[Follow existing repository pattern]
   D2 --> K3{Unsure which applies?}
   D3 --> K3
-  K3 -- yes --> D4[Follow the existing repository pattern]
-  K3 -- no --> C[lint, typecheck, format check, tests]
-  D4 --> K4{Matches neither the pack nor the repository?}
-  K4 -- yes --> S[Stop: inconsistency file, ask]
+  K3 -- yes --> D4[Follow existing repository pattern]
+  K3 -- no --> C[Run lint, typecheck, format check, tests]
+  D4 --> K4{Matches neither pack nor repository?}
+  K4 -- yes --> S[Stop: inconsistency file, ask developer]
   K4 -- no --> C
   D1 --> C
 ```
 
-The standard decides **how** code is written; the repository decides **where** it goes; in doubt follow the repository; never produce code that matches neither. **Installed versions beat the pack:** read `package.json`, `pyproject.toml` or `composer.json` and the lockfile first; a repository on an older major of a framework or tool keeps that major's conventions, and a major upgrade is its own ticket, never a side effect of feature work. Layout changes arrive only through their own ticket.
+## Output Format
 
-**Pack vs ub-mode:** the pack decides style and structure (naming, layout, error shape); skill `aidev-ub-mode` decides the method (failing test first, behaviour tests, quality gates on changed functions, small commits). When they seem to disagree, the pack wins and the conflict is logged.
+**Log Entry for Standards Review** (one line per file):
+```
+file - rule - ok / deviation
+```
+Example:
+```
+src/users/user.service.ts - typescript.md > 3.2 - ok
+src/users/user.controller.ts - nestjs-typescript.md > 1.1 - deviation: used any instead of unknown (decision: issue #42)
+```
 
-## How to apply
+**Rule Tags** (cite in log):
+- **[official]** — stated by framework/standard
+- **[default]** — tool's default/recommended setting
+- **[convention]** — community practice (loses to repository)
+- **[team]** — toolkit-adopted practice (applies to new code, loses to project's docs/standards/)
 
-1. Before writing: open the pack for the language, and the project's own `docs/standards/` if present.
-2. Write following the pack; when you rely on a rule, cite it in the log as `<pack> > <rule number>`.
-3. After writing: run the enforcement commands of the pack (section `Enforcement`) in the container (skill `aidev-local-env`).
-4. Review pass over the diff: list `file - rule - ok / deviation` in the log; fix deviations or record why.
-5. Never change existing code to match the pack unless the story asks for it (scope).
-6. Commit and pull request text: skill `aidev-git-workflow`.
+## Rules
 
-Rules are tagged **[official]** (stated by the framework or standard), **[default]** (a tool's default or recommended setting), **[convention]** (community practice, not a rule), **[team]** (a practice this toolkit adopted on purpose, such as strategies instead of `switch` and collection methods instead of index loops in the TypeScript pack). A convention loses to the repository; a team rule applies to new code even where older code in the repository does otherwise, and loses only to the project's `docs/standards/` or a recorded decision; an official rule loses only to a recorded decision. None of them is a reason to rewrite existing code outside the story's scope.
+- Installed versions beat the pack: read lockfiles first; older major versions keep their conventions
+- Major upgrades are their own ticket, never a side effect of feature work
+- Layout changes arrive only through their own ticket
+- Pack vs ub-mode: pack decides style/structure; ub-mode decides method. Pack wins on conflict; log it.
+- Conventions lose to repository; team rules apply to new code; official rules lose only to recorded decisions
+- Never rewrite existing code outside story scope to match the pack
+
+## Out of Scope
+
+This skill does NOT:
+- Rewrite existing code to match the pack unless the story asks for it
+- Decide folder structure or file placement (repository decides WHERE)
+- Create new standards packs (see `add-a-standards-pack.md`)
+- Run enforcement tools on the host (use `aidev-local-env` for container execution)
+- Override project's `docs/standards/` — that wins for the project
+
+## References
+
+- Standards index: `references/standards-index.md`
+- Language packs: `references/nestjs-typescript.md`, `references/typescript.md`, `references/python.md`, `references/php.md`
+- Ub-mode: `aidev-ub-mode`
+- Local env: `aidev-local-env`
+- Git workflow: `aidev-git-workflow`

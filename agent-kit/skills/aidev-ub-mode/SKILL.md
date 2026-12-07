@@ -1,99 +1,154 @@
 ---
 name: aidev-ub-mode
-description: Engineering discipline for every code change - make it work (failing test first, data shape first, model the domain, check data at the boundary, honest types), then make it right (root causes, behaviour tests, CRAP / duplication / mutation gates, refactoring), then practice (log, small commits that say why and how it was proved). Use when writing, changing, refactoring, fixing or reviewing code, when tests or a bug fix are involved, or when the user says ub-mode or "uncle bob mode".
+description: Engineering discipline for every code change - make it work (failing test first, data shape first, honest types), make it right (root causes, behaviour tests, CRAP/duplication/mutation gates, refactoring), practice (log, small commits with proof). Use when writing/changing/refactoring/fixing/reviewing code, when tests or bug fix involved, or user says "ub-mode" or "uncle bob mode". Trigger keywords: "ub-mode", "uncle bob", "TDD", "refactor", "quality gate", "CRAP", "mutation", "behaviour test".
 ---
 
 # ub-mode
 
-This is [ub-mode](https://github.com/unclebob/ub-mode) (Robert C. Martin, MIT licence) adapted to the ai-dev rules. It says **how**
-to change code. The golden rules in `ai-dev/AGENTS.md` still say **whether** you may.
+This is [ub-mode](https://github.com/unclebob/ub-mode) (Robert C. Martin, MIT) adapted to ai-dev rules. It says **how** to change code. Golden rules in `ai-dev/AGENTS.md` say **whether** you may.
 
-## Precedence (highest first)
+## Read First
 
-1. Golden rules and guards (`AGENTS.md`, hooks): plan approval, Docker only, no push without asking, never merge.
-2. **Scope rule:** never touch or modify code unrelated to the current task.
-3. The story's decisions (plan, developer answers).
-4. The language pack (skill `aidev-coding-standards`): naming, structure, style.
-5. This skill: method.
-6. Tool defaults.
+Before any code change:
+1. Read the plan's **Data Shape** and **Approach** sections
+2. Check existing tests for patterns (import style, assertion patterns, test structure)
+3. Read the language standards pack (skill `aidev-coding-standards`)
+4. Check `ub.sh status` for tools availability
 
-### The scope rule (overrides every "fix everything" rule below)
+## Process
 
-Only code the story adds or changes, in files listed in the approved plan, may be edited.
+### Precedence (highest first)
+1. Golden rules + guards (`AGENTS.md`, hooks): plan approval, Docker only, no push without asking, never merge
+2. **Scope rule:** Never touch code unrelated to current task
+3. Story's decisions (plan, developer answers)
+4. Language pack (`aidev-coding-standards`): naming, structure, style
+5. This skill: method
+6. Tool defaults
 
-- "Reduce each function under CRAP 10", "delete dead code", "kill the survivors" and "remove duplication" apply to **changed
-  functions only**.
-- Anything you notice in other code goes into the story log as an **observation**. Leave the code as it is.
-- A duplicate pair with one side in unrelated code: change only the story's side. If that is not enough, log it and stop.
-- The gate report already separates the two (skill `aidev-quality-gates`).
+### The Scope Rule (overrides all "fix everything" rules)
+- Only code the story adds/changes in files listed in approved plan may be edited
+- "Reduce CRAP < 10", "delete dead code", "kill survivors", "remove duplication" → **changed functions only**
+- Other code observations → log as **observation**; leave code alone
+- Duplicate pair with one side unrelated → change only story's side; if insufficient, log and stop
+- Gate report already separates the two (skill `aidev-quality-gates`)
 
-## Every change: three stages
+### Every Change: Three Stages
 
 ```mermaid
 flowchart LR
-  W["1 Make it work<br/>red test, smallest change, green"] --> R["2 Make it right<br/>root cause, behaviour tests,<br/>CRAP / dry / mutation, refactor"]
+  W["1 Make it work<br/>red test, smallest change, green"] --> R["2 Make it right<br/>root cause, behaviour tests,<br/>CRAP/dry/mutation, refactor"]
   R --> P["3 Practice<br/>log, small commit:<br/>why, what, proof"]
   P -->|next verifiable unit| W
 ```
 
-### 1. Make it work
+#### 1. Make It Work
+- **Laziness:** One decision in one place. Smallest edit that solves the problem.
+- **Foundational thinking:** Data shape right before logic (plan's *Data Shape*). Do first what helps every later step. No shared state concurrent writer could change.
+- **TDD:** Write failing test first, see it fail **for expected reason**, smallest change to pass. If honest test impractical, log it instead of writing bad one. Loop: [tdd-loop](references/tdd-loop.md).
+- **Redesign from first principles:** Don't bolt requirement onto design that never expected it. Ask what you'd build had it been there from start, then reach in pieces. In plan's *Approach*.
+- **Attack the premise:** Two fixes on same premise fail same gate → stop. Write premise in one sentence, remove faulty assumption before trying else: [attack-the-premise](references/attack-the-premise.md).
+- **Subtract before add:** Take complexity out before adding any. In scope only.
+- **Outcome first:** Aim at checkable end state. Planned reversible break in middle is fine.
+- **Build the lever:** Work not obvious at glance → build tool (story `scripts/` harness). Do one unit by hand first.
+- **Architecture** ([principles](references/principles.md)):
+  - Make illegal states impossible
+  - Domain glossary in `CONTEXT.md`
+  - Validate at boundary (DTOs, schemas), trust inside
+  - Business logic in pure functions
+  - Parse outside data once; never silence type checker
+  - Operations idempotent
+  - Each writer own mutable state, or one writer enforced by structure
 
-- **Laziness:** one decision lives in one place. Ship the smallest edit that solves the problem.
-- **Foundational thinking:** get the data shape right before the logic (the plan's *Data shape* section). Do first what helps every
-  later step. Do not share state that a concurrent writer could change.
-- **TDD:** write the failing test first, see it fail **for the expected reason**, make the smallest change that passes. If an honest
-  test is impractical, say so in the log instead of writing a bad one. Loop and log entries: [tdd-loop](references/tdd-loop.md).
-- **Redesign from first principles:** do not bolt a requirement onto a design that never expected it. Ask what you would build had it
-  been there from the start, then reach it in pieces. This belongs in the plan's *Approach*.
-- **Attack the premise:** when two fixes built on the same premise fail the same gate, stop. Write the premise in one sentence and
-  remove the faulty assumption before trying anything else: [attack-the-premise](references/attack-the-premise.md).
-- **Subtract before you add:** take complexity out before adding any. In scope only.
-- **Outcome first:** aim at an end state you can check. A planned, reversible break in the middle is fine.
-- **Build the lever:** if the work is not obvious at a glance, build the tool (a story `scripts/` harness). Do one unit by hand first.
-- **Architecture:** these points are expanded in [principles](references/principles.md).
-  - Make illegal states impossible.
-  - Keep the domain glossary in `CONTEXT.md`.
-  - Validate data where it enters (request DTOs, schemas) and trust it inside.
-  - Business logic lives in pure functions.
-  - Parse outside data once; never silence the type checker.
-  - Make operations idempotent.
-  - Give each writer its own mutable state, or allow one writer enforced by the structure.
+#### 2. Make It Right
+- **Fix root causes:** Reproduce, fix cause. Guard hiding crash ≠ fix.
+- **Verifiable units:** Finish one small unit, check it, then next. Plan's steps.
+- **Test behaviour, not implementation:** Test calls code as user does, checks what user sees. Test passing if function returned nothing → thrown out.
+- **Quality gates on changed functions** (skill `aidev-quality-gates`, `ub.sh gate`):
+  - **crapper:** CRAP < 10 → split function, test, or both
+  - **dryer:** No duplicate pair ≥ 0.8
+  - **mutator:** Cover uncovered, kill survivors, delete dead code added
+- **Refactoring:** Pin behaviour (tests), change structure, prove behaviour unchanged. See [refactoring](references/refactoring.md).
 
-### 2. Make it right
+#### 3. Practice
+- **Log every action and why** (skill `aidev-story-workflow`). Report at end.
+- **Guard context window:** Main thread small. Bulky output/wide searches → files, vector stack, sub-agent; keep summary.
+- **Worktree cleanup:** Find safe to remove, confirm nothing uses it, reclaim. Uncommitted work waits for developer. Removing containers/volumes needs yes.
+- **Commit:** Often, small, ordered. Each commit says **why, what changed, how proved** (test name or gate result). See `aidev-git-workflow`.
+  - NOT "push to main line": ask before every push, open PR, never merge.
 
-- **Fix root causes:** reproduce, fix the cause. A guard that only hides the crash is not a fix.
-- **Verifiable units:** finish one small unit, check it, then start the next. These are the plan's steps.
-- **Test behaviour, not implementation:** the test calls the code the way its user does and checks what that user sees. A test that
-  would still pass if every function returned nothing is thrown out.
-- **Quality gates on changed functions:** run them with skill `aidev-quality-gates` (`ub.sh gate`).
-  - **crapper:** CRAP < 10. Split the function, test it, or both.
-  - **dryer:** no duplicate pair ≥ 0.8.
-  - **mutator:** cover the uncovered, kill the survivors, delete dead code you introduced.
-- **Refactoring:** pin what the code does (tests), change the structure, prove the behaviour did not change. See
-  [refactoring](references/refactoring.md).
+## Output Format
 
-### 3. Practice
+**Commit Message**:
+```
+type(scope): short description
 
-- **Keep a log** of every action and why (skill `aidev-story-workflow`). Report it at the end.
-- **Guard the context window:** keep the main thread small. Send bulky output or wide searches to files, the vector stack or a
-  sub-agent, and keep the summary.
-- **Worktree cleanup:** find what is safe to remove, confirm nothing still uses it, then reclaim the space. Uncommitted work waits for
-  the developer. Removing containers or volumes needs a yes.
-- **Commit:** often, small and ordered. Each commit says **why, what changed, and how it was proved** (test name or gate result); see
-  skill `aidev-git-workflow`.
-  - **Not** "push to the main line": ask before every push, open a pull request, never merge.
+- What changed
+- Why it changed (if not obvious)
+- How proved: test X passed, gate Y passed
+```
+
+**Log Entry** (per action):
+```markdown
+## What Changed + Files
+## Why
+## Deviations from Plan
+## Current State (in progress / blocked / done)
+## Next Steps
+
+## Verification Summary
+| Check | Result |
+|-------|--------|
+| Code change applied | ✅ / ❌ |
+| Unit tests | ✅ X/Y passed |
+| Lint / typecheck | ✅ / ❌ |
+| Curl validation | ✅ / ❌ |
+| Docker verification | ✅ / ❌ |
+```
+
+**Gate Report Row** (per changed function):
+| Function | Lines | CC | Coverage% | CRAP | Dup | Mutants K/S/U | Verdict |
+|----------|-------|-----|-----------|------|-----|---------------|---------|
+
+## Rules
+
+- Scope rule overrides all "fix everything" rules
+- Golden rules win over ub-mode when they disagree
+- Behaviour tests required; implementation tests rejected
+- Quality gates on changed functions only
+- PHP: method yes, gates no (no tool support — write behaviour tests, review complexity by hand)
+
+## Out of Scope
+
+This skill does NOT:
+- Fix code outside the plan's file list
+- Apply quality gates to untouched functions (observations only)
+- Decide whether to push/merge (use `aidev-git-workflow`)
+- Override golden rules or guards
+- Rewrite existing code to lower CRAP unless story asks for it
+- Silence type checker
 
 ## Languages
 
-| Language | Method (this skill) | Gates (`aidev-quality-gates`) | Diagrams (`aidev-architecture-diagrams`) |
-| --- | --- | --- | --- |
-| TypeScript, NestJS + TypeScript, Python | yes | yes | yes |
-| PHP | yes | no tool supports PHP: write behaviour tests and review complexity by hand | no |
+| Language | Method | Gates | Diagrams |
+|----------|--------|-------|----------|
+| TypeScript, NestJS+TypeScript, Python | yes | yes | yes |
+| PHP | yes | no (write behaviour tests, review by hand) | no |
 
-## Which agent uses what
+## Agent Usage
 
 | Agent | Uses |
-| --- | --- |
-| `aidev-planner` | stage 1 thinking in the plan: data shape, redesign, subtract-first steps, checkable outcome, idempotency in *Risks*, plus diagrams |
-| `aidev-implementer` | all three stages, one verifiable unit at a time; `ub.sh gate` before hand-off |
-| `aidev-verifier` | stage 2 as a reviewer: runs the gates, rejects behaviour-free tests and edits outside the plan's file list |
+|-------|------|
+| `aidev-planner` | Stage 1 in plan: data shape, redesign, subtract-first, checkable outcome, idempotency in Risks, diagrams |
+| `aidev-implementer` | All 3 stages, one verifiable unit at a time; `ub.sh gate` before hand-off |
+| `aidev-verifier` | Stage 2 reviewer: runs gates, rejects behaviour-free tests, rejects edits outside plan's file list |
+
+## References
+
+- TDD loop: `references/tdd-loop.md`
+- Attack the premise: `references/attack-the-premise.md`
+- Refactoring: `references/refactoring.md`
+- Principles: `references/principles.md`
+- Quality gates: `aidev-quality-gates`
+- Architecture diagrams: `aidev-architecture-diagrams`
+- Git workflow: `aidev-git-workflow`
+- Story workflow: `aidev-story-workflow`

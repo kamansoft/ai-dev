@@ -1,39 +1,103 @@
 ---
 name: aidev-acceptance-evidence
-description: How to produce request validation and E2E / acceptance reports for a story - file naming, required sections, mapping every acceptance criterion to cases, untruncated transcripts, reproducible harness. Use when asked to validate a ticket, run acceptance or E2E checks, write curl-validation.md, or prove acceptance criteria.
+description: Produce request validation and E2E/acceptance reports for a story with criteria-to-cases mapping, untruncated HTTP transcripts, and reproducible harness. Use when validating a ticket, running acceptance/E2E checks, writing curl-validation.md, proving acceptance criteria, or when user mentions "acceptance", "E2E", "curl validation", "prove criteria", or "request validation".
 ---
 
-# Acceptance evidence
+# Acceptance Evidence
 
-An acceptance report is the deliverable a reviewer reads to confirm a story meets its criteria. It is **criteria-driven, fully prettified, never truncated, and self-contained** (skill `aidev-document-writer`). Details: [report format](references/report-format.md).
+Produce self-contained acceptance reports that a reviewer who never saw the ticket can read to confirm the story meets its criteria. Reports are criteria-driven, fully prettified, never truncated.
 
-```mermaid
-flowchart LR
-  AC[Acceptance criteria] --> C[Cases]
-  C --> H["Harness in story scripts/"]
-  H -->|requests via the probe| API[("Service under test")]
-  H --> R["Report .md + transcript .jsonl"]
+## Read First
+
+Before producing a report:
+1. Read the story's `<STORY-ID>.md` for acceptance criteria
+2. Read existing `CONTEXT.md` and plans in the story folder for context
+3. Check for existing `scripts/spec.json` and `scripts/cases.jsonl` in the story folder
+4. Read the report library at `ai-dev/dev-tools/core/report/README.md` and its `example/` folder
+
+## Process
+
+1. **List acceptance criteria** from `<STORY-ID>.md` as rows in a table (criterion ID, description, what it requires)
+2. **Design cases** so every criterion has ≥1 case and every case maps to ≥1 criterion. Criteria not observable over HTTP go to the final "Non-HTTP Criteria" section tied to their enforcing migration/test — never a fake request.
+3. **Write the harness** under `ai-dev/projects-dev-notes/<project>/<STORY-ID>/scripts/`:
+   - Generate `scripts/spec.json` with: criteria, players, concepts, constants, seed data
+   - Generate `scripts/cases.jsonl` with one JSON object per case (case ID, criterion IDs, scenario, request, expected)
+   - Use the shared report library: `ai-dev/dev-tools/core/report/run.sh <story>/scripts` renders the report and same-stem `.jsonl`
+   - Do NOT copy a renderer into the story; use the library
+   - Run requests via the probe (`core/probe.sh`); Docker steps in a host-side driver
+4. **Run against local application first**. Another environment only when explicitly asked with target given by developer. Class B tokens captured in variables, never echoed; Class A never appears.
+5. **Name output**: `logs/YYYYMMDDTHHMMSSZ-<SCOPE>-<ENV>-<kind>.md` with matching `.jsonl` transcript. `<ENV>` = `LOCAL` or target name; `<kind>` = `acceptance`, `e2e`, `smoke`.
+6. **Verdicts** must assert more than status code (same/distinct ID, field is null, message names field). Output `PASS` or `REVIEW`.
+7. **Log the run and result** in the story's logs folder.
+8. **Attach quality gate report** (`logs/<date>-<STORY-ID>-quality.md`) when code changed. Link from section 0. Attach as-is/after component diagrams when structure changed (skill `aidev-architecture-diagrams`).
+
+Small API checks during development go to `logs/curl-validation.md` with the same standard.
+
+## Output Format
+
+**Acceptance Report** (Markdown, sections in order):
+```
+# <SCOPE> Acceptance Report
+
+## 0. Run Metadata
+- UTC timestamp, service/base URL, endpoints, every constant/value used
+
+## 1. Acceptance Criteria → Cases
+| Ticket | Criterion | What it requires | Demonstrated by <case IDs> |
+
+## 2. Results Summary
+| Case | Criterion | Scenario | HTTP | Verdict | Evidence |
+
+## 3. Full Transcript
+### Case <ID>
+**Request:**
+```bash
+curl -i -X METHOD "FULL_URL" -H "Header: value" -d '{"pretty": "json"}'
+```
+**Response:**
+```json
+{
+  "status": 200,
+  "headers": {},
+  "body": {}
+}
+```
+**Verdict:** PASS — plain language explanation
+
+## 4. Non-HTTP Criteria
+Criteria not observable over API, tied to enforcing migration/test.
 ```
 
-## Procedure
+**Curl Request/Response** (every artifact):
+- Full `curl` command in fenced `bash` block with real URL, method, all headers, pretty-printed body
+- Response: status, important headers, full body pretty-printed in fenced `json` block
+- Never truncate, never use placeholders, never "same as above"
+- Class B secrets masked only in value (`Bearer <masked: test-user token>`); Class A never appear
+- Each request shown with its response, then one line: what it proves + `PASS`/`REVIEW`
 
-1. Read the story's acceptance criteria; list each as a row.
-2. Design cases so every criterion has at least one, and every case maps to at least one criterion. A criterion not observable over HTTP goes to the last section, tied to its migration or test: never a fake request.
-3. Use the shared report library `ai-dev/dev-tools/core/report/` (see its README and `example/`): your harness writes `scripts/cases.jsonl` and `scripts/spec.json`; `report/run.sh <story>/scripts` renders the report and the same-stem `.jsonl`, and fails when a criterion has no case or a case no criterion. Do not copy a renderer into the story. Write the harness under `ai-dev/projects-dev-notes/<project>/<STORY-ID>/scripts/`. Requests, JSON and rendering run in the probe (`core/probe.sh`); Docker steps stay in a host-side driver. State the seed data.
-4. Run it against the local application first; another environment only when asked, with the target given by the developer. Tokens of test users are class B: captured in a variable, never echoed; anything else is class A.
-5. The library names the output `logs/YYYYMMDDTHHMMSSZ-<SCOPE>-<ENV>-<kind>.md` and the `.jsonl` transcript with the same stem. `<ENV>` = `LOCAL` or the name of the other environment; `<kind>` = `acceptance`, `e2e` or `smoke`.
-6. Verdicts assert more than the status code (same id, field is null, message names the field). `PASS` or `REVIEW`.
-7. Log the run and the result.
-8. When the story changed code, attach the quality gate report (`logs/<date>-<STORY-ID>-quality.md`, skill `aidev-quality-gates`) and link it from section 0. When the structure changed, section 0 may also show the generated as-is and after component diagrams (skill `aidev-architecture-diagrams`).
+## Rules
 
-Small API checks during development go to `logs/curl-validation.md` with the same standard (players, concepts, sequence diagram, complete commands and responses, pass/fail per request).
+- Every criterion appears in the Criteria→Cases table; no criterion without cases
+- Every case maps to ≥1 criterion; no orphan cases
+- Report fails if criterion has no case or case has no criterion (library enforces this)
+- Full HTTP transcripts mandatory — no summarization
+- Seed data stated explicitly in spec.json
+- Class A secrets never appear; Class B masked in value only
 
-## Curl requests and responses: complete and prettified (mandatory, everywhere)
+## Out of Scope
 
-This applies to every curl you write or show: in `curl-validation.md`, acceptance reports, logs, pull request text and chat.
+This skill does NOT:
+- Write application code or tests (use `aidev-implementer` / `aidev-ub-mode`)
+- Run tests directly (use `aidev-quality-gates` or project's test commands)
+- Create fake HTTP requests for non-observable criteria (document in Non-HTTP section)
+- Render reports without the shared library (always use `core/report/`)
+- Decide acceptance criteria (those come from `<STORY-ID>.md`)
+- Push reports or open PRs (use `aidev-git-workflow`)
 
-- **Full request.** The exact command you ran, in a fenced `bash` block: the **full URL** (scheme, host, port, path and every query parameter, real values), the method (`-X`), **every header** and the **whole body**. No `$BASE_URL`-style shorthand, no `<placeholder>`, no `...`, no "same as above". A reader must be able to paste it and get the same call. Put a long JSON body in the block as pretty-printed JSON over several lines, not a one-line blob.
-- **Full response.** Status line (use `curl -i`, or `-w` for status and latency), **all response headers that matter** (`content-type`, `location`, caching, error ids), and the **entire body**, pretty-printed with 2-space indent in a fenced `json` block (pipe through `jq` inside the probe). Never cut a body, a list or a field, never write `...`, `[truncated]` or "(omitted)", and never replace a long array by its first items. If a body is huge, the report still contains it in full (a transcript section or the same-stem `.jsonl`); do not shorten it.
-- **Same rules for the failures.** Error responses are shown in full, with status and body.
-- **Secrets are the only exception.** Mask a class B token or password (`Bearer <masked: test-user token>`) and say why; class A values never appear. Masking replaces the value only, never the rest of the request or response.
-- Show each request with its response together, then one plain-language line saying what it proves and `PASS` or `REVIEW`.
+## References
+
+- Report library: `ai-dev/dev-tools/core/report/README.md`
+- Report format: `references/report-format.md`
+- Document writer: `aidev-document-writer`
+- Architecture diagrams: `aidev-architecture-diagrams`
+- Quality gates: `aidev-quality-gates`
