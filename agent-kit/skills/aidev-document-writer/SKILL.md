@@ -1,60 +1,110 @@
 ---
 name: aidev-document-writer
-description: How to write Markdown artifacts for stories so a reader with no context understands them - purpose, players, glossary, workflow, references, and Mermaid diagrams. Use when creating or reviewing CONTEXT.md, plans, logs, inconsistency files, reports, pull request descriptions, READMEs, or any .md written for a reader who has not seen the ticket.
+description: Write Markdown artifacts for stories that a reader with no context can understand - purpose, players, glossary, workflow, references, Mermaid diagrams. Use when creating/reviewing CONTEXT.md, plans, logs, inconsistency files, reports, PR descriptions, READMEs, or any .md for a reader who hasn't seen the ticket. Trigger keywords: "write documentation", "CONTEXT.md", "plan", "log", "report", "README", "pull request description", "document".
 ---
 
-# Document writer
+# Document Writer
 
-**Core rule: assume no prior knowledge.** The reader may be a new developer, a reviewer from another team, QA, or an agent in a later session. They have not read the ticket and do not know the service or the business domain. Every artifact makes sense on its own or links to exactly where the missing context lives.
+**Core rule: assume no prior knowledge.** The reader may be a new developer, a reviewer from another team, QA, or an agent in a later session. They have not read the ticket and do not know the service or business domain. Every artifact makes sense on its own or links to exactly where the missing context lives.
 
-## Every artifact explains (in this order)
+## Read First
 
-1. **Purpose and story link**: what this is, which story (`<STORY-ID>.md`), what question it answers.
-2. **Players**: each person, service, data store and platform piece, one line each (role, how reached).
-3. **Concepts**: every domain term, acronym, status or rule, in plain language: what it is, why it matters, how it maps to code or data. Define on first use.
-4. **Workflow**: who triggers it, ordered steps, data moving, success outcome, main error paths, and which part the story changes.
-5. **References**: precise relative links (file plus section anchor). "See the docs" does not count.
+Before writing any artifact:
+1. Read existing `CONTEXT.md` in the story folder (shared primer)
+2. Read existing plans in `plans/` and logs in `logs/` for context
+3. Check for existing glossary terms in `CONTEXT.md` to avoid redefining
+4. Read the story's `<STORY-ID>.md` for requirements and acceptance criteria
 
-Use real names of services, endpoints, tables, fields and ids; never invented placeholders. Mark unconfirmed facts as **assumptions** and say who confirms them. Give the title next to a ticket id. Do not guess a concept: mark it as an open question.
+## Process
 
-## Which artifacts need what
+Every artifact explains **in this order**:
 
-| Artifact | Players / concepts / workflow | Diagrams | Where |
+1. **Purpose and story link**: what this is, which story (`<STORY-ID>.md`), what question it answers
+2. **Players**: each person, service, data store, platform piece — one line each (role, how reached)
+3. **Concepts**: every domain term, acronym, status, rule in plain language — what it is, why it matters, how it maps to code/data. Define on first use.
+4. **Workflow**: who triggers it, ordered steps, data moving, success outcome, main error paths, which part the story changes
+5. **References**: precise relative links (file + section anchor). "See the docs" does not count.
+
+Use real names of services, endpoints, tables, fields, ids; never invented placeholders. Mark unconfirmed facts as **assumptions** and say who confirms them. Give title next to ticket id. Do not guess a concept: mark as open question.
+
+## Artifact Requirements
+
+| Artifact | Players/Concepts/Workflow | Diagrams | Where |
 | --- | --- | --- | --- |
-| `CONTEXT.md` | all, shared primer | context, sequence, `erDiagram` if data | [context template](references/context-template.md) |
-| Plan | yes | target sequence, dependency graph (and `erDiagram`; and the generated as-is component diagram when the structure is touched) | story `plans/` |
-| Inconsistency file | yes | divergence diagram | story folder |
-| Log | a short **Context** line | only when it clarifies | story `logs/` |
-| Report (`curl-validation`, acceptance) | yes (section 0) | sequence, criteria-to-cases graph | skill `aidev-acceptance-evidence` |
-| Pull request description | concepts table, workflow | state or sequence | skill `aidev-git-workflow` |
-| README of a tool | yes | when the flow is not obvious | next to the tool |
+| `CONTEXT.md` | All (shared primer) | Context, sequence, `erDiagram` if data | `references/context-template.md` |
+| Plan | Yes | Target sequence, dependency graph, generated as-is component diagram (if structure touched) | Story `plans/` |
+| Inconsistency file | Yes | Divergence diagram | Story folder |
+| Log | Short **Context** line | Only when clarifies | Story `logs/` |
+| Report (`curl-validation`, acceptance) | Yes (section 0) | Sequence, criteria-to-cases graph | `aidev-acceptance-evidence` |
+| Pull request description | Concepts table, workflow | State or sequence | `aidev-git-workflow` |
+| README of a tool | Yes | When flow not obvious | Next to the tool |
 
-Human-owned files (`<STORY-ID>.md`, human plans) are never edited by agents.
+Human-owned files (`<STORY-ID>.md`, human plans) are **never edited by agents**.
 
-## Diagrams
+## Output Format
 
-Use Mermaid, chosen by subject: [patterns and rules](references/mermaid-patterns.md). Introduce each diagram with one sentence, explain its takeaway after it, keep it to roughly 15 to 20 nodes, and make it render (quote labels with special characters, use `<br/>`, avoid reserved ids such as `end`).
+**Artifact Structure** (sections 1–5 in order, numbered headings for long docs):
+```markdown
+# <Artifact Title>
 
-**Architecture from code:** component, module and dependency diagrams of a repository are generated from the source with skill `aidev-architecture-diagrams` (uml-viewer to Mermaid, violations in red), never drawn by hand; this is how a plan shows the as-is structure and a proposal.
+## 1. Purpose and Story Link
+...
 
-## HTTP requests and responses (every artifact, every agent)
+## 2. Players
+| Role | How Reached |
+|------|-------------|
+| ...  | ...         |
 
-Wherever a document shows an HTTP call (plans, logs, reports, pull request text, chat), show it **complete and prettified**, never summarised:
+## 3. Concepts
+| Term | Definition | Why It Matters | Code/Data Mapping |
+|------|------------|----------------|-------------------|
+| ...  | ...        | ...            | ...               |
 
-- **Request:** the full URL (scheme, host, port, path, every query parameter, real values), the method, every header, and the full payload pretty-printed (2-space indent, fenced `json`). As a runnable `curl` command when it was run with curl.
-- **Response:** the status line, the important headers, and the full body pretty-printed in a fenced `json` block. Errors included.
-- Never use `...`, "[truncated]", "(omitted)", "same as above", a `$BASE_URL` placeholder, or the first items of a longer list. A very large body still goes in full (transcript section or same-stem `.jsonl`).
-- Only class B secret values (test-user tokens, passwords) are masked, and only the value. Class A values never appear.
+## 4. Workflow
+1. Step one
+2. Step two
+...
 
-Procedure and report layout: skill `aidev-acceptance-evidence`.
+## 5. References
+- [Link text](../path/to/file.md#section)
+```
 
-## Style
+**Diagram Rules**:
+- Mermaid only, chosen by subject: [patterns](references/mermaid-patterns.md)
+- Introduce with one sentence, explain takeaway after
+- ≤20 nodes; quote special chars, use `<br/>`, avoid reserved ids (`end`)
+- Architecture diagrams: generated via `aidev-architecture-diagrams` (never hand-drawn)
 
-Short sentences; tables for lists of facts; one idea per paragraph; headings numbered when the document is long; a glossary in alphabetical order. No secrets, no local home paths or internal hostnames in anything that may leave the machine (pull request text, shared reports).
+**HTTP Requests/Responses** (every artifact, every agent):
+- **Request**: full URL (scheme, host, port, path, all query params, real values), method, all headers, full payload pretty-printed (2-space, fenced `json`). As runnable `curl` when applicable.
+- **Response**: status line, important headers, full body pretty-printed in fenced `json`. Errors included.
+- Never truncate: no `...`, `[truncated]`, `(omitted)`, `same as above`, `$BASE_URL`, or first items of longer list
+- Class B secrets: mask value only (`Bearer <masked: test-user token>`); Class A never appear
+- Each request shown with its response, then one line: what it proves + `PASS`/`REVIEW`
 
-## Check before finishing
+**Style**: Short sentences; tables for facts; one idea per paragraph; numbered headings for long docs; alphabetical glossary. No secrets, no local paths, no internal hostnames in anything leaving machine.
+
+## Rules
 
 - Could someone who never saw the ticket explain the change after reading only this file and its links?
 - Every acronym defined or linked? Every link resolves? Every diagram renders?
-- Names match the code and the text.
-- Every HTTP call shown has its full URL, full payload and full response, prettified, nothing truncated.
+- Names match code and text.
+- Every HTTP call: full URL, full payload, full response, prettified, nothing truncated.
+- Generated architecture diagrams only — never hand-drawn component/module/dependency diagrams.
+
+## Out of Scope
+
+This skill does NOT:
+- Write human-owned files (`<STORY-ID>.md`, human plans)
+- Create component/module/dependency diagrams from scratch (use `aidev-architecture-diagrams`)
+- Decide acceptance criteria (from `<STORY-ID>.md`)
+- Run tests or validation (use `aidev-acceptance-evidence`, `aidev-quality-gates`)
+- Commit or push documents (use `aidev-git-workflow`)
+
+## References
+
+- Context template: `references/context-template.md`
+- Mermaid patterns: `references/mermaid-patterns.md`
+- Acceptance evidence: `aidev-acceptance-evidence`
+- Architecture diagrams: `aidev-architecture-diagrams`
+- Git workflow: `aidev-git-workflow`
