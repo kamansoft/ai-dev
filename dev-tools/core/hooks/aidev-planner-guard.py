@@ -342,6 +342,76 @@ def check_curl(args):
 
 UB_UML_OPTS = {"ir": {"--policy", "--out", "--src-root"}, "render": {"--ir", "--out", "--component", "--title", "--crap-max"}}
 
+# Allowed OpenSpec CLI commands for the planner (planning phase only)
+# These are top-level subcommands that the planner may invoke
+OPENSPEC_ALLOWED = {
+    "new",          # new change <name>
+    "continue",     # create next artifact
+    "ff",           # fast-forward all planning artifacts
+    "status",       # show artifact status
+    "instructions", # get artifact instructions (but not 'apply' or 'archive')
+    "templates",    # show template paths
+    "schemas",      # list workflow schemas
+    "validate",     # validate changes/specs
+    "list",         # list changes/specs
+    "show",         # show change/spec details
+    "context",      # working context
+    "doctor",       # relationship health
+    "store",        # store management (setup, register, list, doctor - read-only)
+    "workset",      # workset management (list - read-only)
+    "config",       # config view (not edit)
+    "schema",       # schema commands (init, fork, validate, which)
+    "completion",   # shell completion
+    "feedback",     # feedback
+}
+
+# Forbidden OpenSpec commands (implementation phase - implementer only)
+OPENSPEC_FORBIDDEN = {
+    "apply",        # implementation - only implementer
+    "sync",         # post-implementation
+    "archive",      # requires implementation complete (only with --yes in CI)
+}
+
+
+def check_openspec(args):
+    """Validate openspec CLI commands - allow planning artifact commands only."""
+    if not args:
+        return "openspec: name a subcommand"
+    
+    sub = args[0]
+    
+    # Check if it's a planning-only command
+    if sub in OPENSPEC_ALLOWED:
+        # Special handling for specific subcommands
+        if sub == "store":
+            if len(args) > 1 and args[1] in ("remove",):
+                return "openspec store remove: destructive operation, not allowed for planner"
+            return None
+        if sub == "workset":
+            if len(args) > 1 and args[1] in ("create", "open", "remove"):
+                return f"openspec workset {args[1]}: interactive/modifying operation, not allowed for planner"
+            return None
+        if sub == "config":
+            if len(args) > 1 and args[1] in ("edit", "set"):
+                return "openspec config edit/set: modifies configuration, not allowed for planner"
+            return None
+        if sub == "archive":
+            # Archive is allowed only for validation/inspection, not execution
+            if "--yes" in args or "-y" in args:
+                return "openspec archive --yes: executes archive, not allowed for planner (implementer only)"
+            return None
+        if sub == "new":
+            if len(args) > 1 and args[1] != "change":
+                return f"openspec new {args[1]}: only 'new change' is allowed for planner"
+            return None
+        if sub == "instructions":
+            if len(args) > 1 and args[1] in ("apply", "archive"):
+                return f"openspec instructions {args[1]}: implementation-phase command, implementer only"
+            return None
+        return None
+    
+    return f"openspec {sub}: not on the planner's allowlist (allowed: {', '.join(sorted(OPENSPEC_ALLOWED))})"
+
 
 def check_ub(args, project, cwd, single):
     """ub.sh: only `uml ir` and `uml render`, alone, with --out inside a STORY-ID folder of this project's notes."""
@@ -373,6 +443,11 @@ def check_ub(args, project, cwd, single):
 def check_segment(toks, seg, project, cwd, single):
     base = os.path.basename(toks[0])
     args = toks[1:]
+    
+    # Allow openspec CLI for planning artifact commands only
+    if base == "openspec":
+        return check_openspec(args)
+    
     if base == "mkdir":
         if not single:
             return "mkdir cannot be part of a pipeline"
