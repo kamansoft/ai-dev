@@ -40,6 +40,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 TOOLKIT = os.path.realpath(os.environ.get("AIDEV_HOME") or os.path.join(HERE, "..", "..", ".."))
 NOTES_ROOT = os.path.join(TOOLKIT, "projects-dev-notes")
 
+# OpenSpec artifact directory pattern (project-specific, created by openspec CLI)
+OPENSPEC_CHANGES_PATTERN = re.compile(r'openspec/changes/[a-z0-9-]+/')
+
 
 def out(decision, reason):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
@@ -81,6 +84,50 @@ def secret_path(p):
     return bool(SECRET_RX.search(q)) and not re.search(r"\.env\.(example|sample|template)$", q)
 
 
+def is_openspec_planning_artifact(path):
+    """
+    Check if a path is an OpenSpec planning artifact that the planner may create.
+    OpenSpec planning artifacts include:
+    - proposal.md
+    - design.md
+    - tasks.md
+    - specs/**/*.md (delta specs)
+    - .openspec.yaml (change metadata)
+    - README.md (in change folder)
+    """
+    # Normalize path
+    path = path.replace("\\", "/")
+    
+    # Must be under openspec/changes/
+    if not OPENSPEC_CHANGES_PATTERN.search(path):
+        return False
+    
+    # Extract the filename
+    filename = os.path.basename(path)
+    
+    # Allowed planning artifact files
+    allowed_files = {
+        "proposal.md",
+        "design.md",
+        "tasks.md",
+        ".openspec.yaml",
+        "README.md",
+    }
+    
+    if filename in allowed_files:
+        return True
+    
+    # Check if it's a spec file under specs/ directory
+    if path.count("/") >= 3:  # openspec/changes/<name>/specs/...
+        parts = path.split("/")
+        if "specs" in parts:
+            specs_idx = parts.index("specs")
+            if specs_idx < len(parts) - 1 and parts[-1].endswith(".md"):
+                return True
+    
+    return False
+
+
 def validate_story_structure(path, project, cwd, is_write=True):
     """
     Validate that the path follows the mandatory story folder structure.
@@ -90,6 +137,16 @@ def validate_story_structure(path, project, cwd, is_write=True):
     p = p if os.path.isabs(p) else os.path.join(cwd, p)
     r = os.path.realpath(p)
     base = os.path.join(NOTES_ROOT, project) if project else NOTES_ROOT
+    
+    # Allow writes to OpenSpec changes directory (planning artifacts)
+    # This is where openspec CLI creates artifacts: openspec/changes/<change-name>/
+    if is_write:
+        rel_to_cwd = os.path.relpath(r, cwd) if os.path.isabs(r) else r
+        # Check if path is under openspec/changes/
+        if OPENSPEC_CHANGES_PATTERN.search(rel_to_cwd):
+            # Ensure it's a planning artifact file (proposal.md, design.md, tasks.md, specs/**/*.md)
+            if is_openspec_planning_artifact(rel_to_cwd):
+                return True, ""
     
     if not (r == base or r.startswith(base + os.sep)):
         return False, "outside the notes folder of this project"
