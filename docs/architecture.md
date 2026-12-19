@@ -670,17 +670,36 @@ sides changed is written next to the original as `.ai-dev-new` and reported as a
 
 #### Host dependencies
 
-The toolkit needs only a few host tools; everything else runs in Docker.
+The `ai-dev` CLI wizard works without Docker, Ollama, or the vector stack. You only need Docker if you want to run applications
+or the shared data stack.
+
+##### Required (to wire any repository)
+
+These are the only host tools you need to run `ai-dev`:
 
 | Dependency | Minimum | Why |
 |---|---|---|
-| Docker Engine | Compose 2.24 or newer | builds and runs the application, the data stack and the vector stack |
 | `git` | any | repositories, commits, the default branch |
 | `bash` | any | the installer and runtime scripts |
+| `python3` | 3.10 or newer | the `ai-dev` CLI and the guard hooks |
+
+##### Required if you want to run applications (Docker)
+
+| Dependency | Minimum | Why |
+|---|---|---|
+| Docker Engine | Compose 2.24 or newer | builds and runs the application, the data stack |
 | `curl` | any | health checks, HTTP probes |
 | `jq` | any | JSON output (`--json`) and the registry |
-| `python3` | 3.10 or newer | the `ai-dev` CLI and the guard hooks |
-| Ollama | `nomic-embed-text:v1.5` | the vector stack embeddings (host port 11434) |
+
+##### Optional (skip these if you only need tool configuration)
+
+| Component | What it adds | You need it only if |
+|---|---|---|
+| Ollama + `nomic-embed-text:v1.5` | vector stack: code search, memory, MCP | you want semantic code search or the MCP servers |
+| Postgres + pgvector (Docker) | shared database for compose-app projects | you want a database per project |
+
+Install `--tools copilot,kilo,claude` on any git repository and you get committed, tool-native configuration plus guard hooks.
+The data stack and vector stack are add-ons you enable later with `dev-tools/data/bin/up.sh` and `dev-tools/vector/bin/up.sh`.
 
 #### CLI command reference
 

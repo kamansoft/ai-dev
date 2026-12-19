@@ -3,36 +3,70 @@
 The `ai-dev` CLI renders one canonical kit into each tool's native configuration. This page is the reference for the
 supported tools, their limitations and the recipe for adding another one.
 
-## Install dependencies
+## Install dependencies: required vs optional
 
-The toolkit needs only a few host tools; everything else runs in Docker.
+### Required (to wire any repository)
+
+These are the only host tools you need to install and run `ai-dev`:
 
 | Dependency | Minimum | Why |
 |---|---|---|
-| Docker Engine | Compose 2.24 or newer | builds and runs the application, the data stack and the vector stack |
 | `git` | any | repositories, commits, the default branch |
 | `bash` | any | the installer and runtime scripts |
+| `python3` | 3.10 or newer | the `ai-dev` CLI and the guard hooks |
+
+### Required if you want to run applications (Docker)
+
+| Dependency | Minimum | Why |
+|---|---|---|
+| Docker Engine | Compose 2.24 or newer | builds and runs the application, the data stack |
 | `curl` | any | health checks, HTTP probes |
 | `jq` | any | JSON output (`--json`) and the registry |
-| `python3` | 3.10 or newer | the `ai-dev` CLI and the guard hooks |
-| Ollama | `nomic-embed-text:v1.5` | the vector stack embeddings (host port 11434) |
+
+### Optional (skip these if you only need tool configuration)
+
+| Component | What it adds | You need it only if |
+|---|---|---|
+| Ollama + `nomic-embed-text:v1.5` | vector stack: code search, memory, MCP | you want semantic code search or the MCP servers |
+| Postgres + pgvector (Docker) | shared database for compose-app projects | you want a database per project |
+
+**The `ai-dev` CLI wizard works without Docker, Ollama, or the vector stack.** Install `--tools copilot,kilo,claude` on any git
+repository and you get committed, tool-native configuration plus guard hooks. The data stack and vector stack are add-ons you enable
+later with `ai-dev/dev-tools/data/bin/up.sh` and `ai-dev/dev-tools/vector/bin/up.sh`.
 
 ### Debian / Ubuntu
 
+Required host tools:
+
 ```bash
 sudo apt-get update && sudo apt-get install -y \
-  docker-ce docker-ce-cli containerd.io docker-compose-plugin \
-  git bash curl jq python3
+  git bash python3
+```
+
+For Docker and the optional stacks:
+
+```bash
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin curl jq
 ```
 
 ### macOS (Homebrew)
 
+Required host tools:
+
 ```bash
-brew install --cask docker
-brew install git curl jq python3
+brew install git bash python3
 ```
 
-Then start Docker Desktop and pull the embedding model once:
+For Docker and the optional stacks:
+
+```bash
+brew install --cask docker
+brew install curl jq
+```
+
+Then start Docker Desktop.
+
+Ollama is optional — pull the embedding model only if you want the vector stack:
 
 ```bash
 ollama pull nomic-embed-text:v1.5
