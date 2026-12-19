@@ -1,0 +1,31 @@
+{
+  "instructions": [
+    "ai-dev/instructions/aidev-nestjs-typescript.md"
+  ],
+  "mcp": {
+    "aidev-aperio": {
+      "command": [
+        "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+        "aperio"
+      ],
+      "enabled": true,
+      "type": "local"
+    },
+    "aidev-better-qdrant": {
+      "command": [
+        "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+        "better-qdrant"
+      ],
+      "enabled": true,
+      "type": "local"
+    },
+    "aidev-qdrant": {
+      "command": [
+        "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+        "qdrant"
+      ],
+      "enabled": true,
+      "type": "local"
+    }
+  }
+}

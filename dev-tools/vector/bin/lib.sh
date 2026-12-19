@@ -22,7 +22,16 @@ OLLAMA_PORT="${AIDEV_OLLAMA_PORT:-11434}"
 
 # Variables the compose file interpolates.
 export AIDEV_PREFIX AIDEV_NETWORK AIDEV_SUBNET AIDEV_QDRANT_HTTP_PORT AIDEV_QDRANT_GRPC_PORT AIDEV_OLLAMA_PORT AIDEV_EMBEDDING_MODEL
-export AIDEV_NOTES_DIR="$AIDEV_HOME/projects-dev-notes"
+# The notes folder the vector stack mounts: in the toolkit when it is still on this machine,
+# in the runtime copy's own local-dev folder when it is not.
+if [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then
+  AIDEV_NOTES_DIR="$AIDEV_TOOLKIT_HOME/projects-dev-notes"
+elif [[ "${AIDEV_RUNTIME_COPY:-false}" == true ]]; then
+  AIDEV_NOTES_DIR="$AIDEV_HOME/local-dev/notes"
+else
+  AIDEV_NOTES_DIR="$AIDEV_HOME/projects-dev-notes"
+fi
+export AIDEV_NOTES_DIR
 
 vs_info() { echo "[vector-stack] $*" >&2; }
 vs_die() { echo "[vector-stack] ERROR: $*" >&2; exit 1; }
@@ -162,7 +171,7 @@ vs_resolve_project_context() {
     VS_PROJECT="$(resolve_project_name "$VS_REPO")"; cwd_mode=true
   fi
   vs_valid_project "$VS_PROJECT" || vs_die "invalid project name: '$VS_PROJECT'"
-  pe="$AIDEV_HOME/projects-dev-notes/$VS_PROJECT/local-dev/project.env"
+  pe="$(resolve_state_dir_for_project "$VS_PROJECT")/project.env"
   [[ -f "$pe" ]] || vs_die "'$VS_PROJECT' is not wired (no $pe). Run dev-tools/core/bin/install.sh in the repository."
   [[ -n "${VS_REPO:-}" ]] || VS_REPO="$(vs_env_get "$pe" AIDEV_REPO_PATH)"
   if [[ -z "${VS_SOURCE_PATH:-}" ]]; then

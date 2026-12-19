@@ -44,16 +44,18 @@ Teams that use AI assistants on real repositories hit the same problems:
 
 ai-dev is **one folder per machine** that gives every repository the same agents, skills, guards, shared services and story notes, **without adding a single tracked file to any repository**.
 
-### 1.2 Two AGENTS.md files, two scopes
+### 1.2 Two AGENTS.md scopes, two rulesets
 
-This toolkit contains two `AGENTS.md` files with different scopes:
+This toolkit serves two rule scopes:
 
-| File | Scope | Purpose |
+| Scope | Source | Purpose |
 |------|-------|---------|
-| `AGENTS.md` (root) | **Working on the ai-dev toolkit itself** | Rules for agents modifying `agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`, and `projects-dev-notes/ai-dev/` |
-| `agent-kit/AGENTS.md` (symlinked as `.github/AGENTS.md` in wired repos) | **Working in a wired repository** | Rules for agents working on *that repository's* source code, using the shared toolkit |
+| **Working on the ai-dev toolkit itself** | `AGENTS.md` (root) | Rules for agents modifying `agent-kit/`, `dev-tools/`, `docs/`, `config/`, `examples/`, `tests/`, `registry/`, and `projects-dev-notes/ai-dev/` |
+| **Working in a wired repository** | `agent-kit/instructions/aidev-golden-rules.instructions.md` | Rules for agents working on *that repository's* source code, using the shared toolkit |
 
-This document describes the architecture that serves **both** scopes. The wired-repository AGENTS.md is in `agent-kit/AGENTS.md` and is linked into wired repos by the installer.
+This document describes the architecture that serves **both** scopes. The wired-repository rules are the canonical golden-rules
+instruction; the installer renders them into the managed `rules` region of the project's `AGENTS.md`, so every tool that reads
+`AGENTS.md` gets the same rules from one source.
 
 ---
 
@@ -254,34 +256,43 @@ The full list of settings is in [section 15.1](#151-settings-of-configai-devenv)
 
 `install.sh` onboards a repository (or repairs it) so every other tool works. It is idempotent. `--check` is read-only and exits 1 on drift. `--refresh` also rewrites the managed regions of the override. `--profile` and `--language` force the detection.
 
+Before `install.sh`, the `ai-dev` CLI renders the tool-native configuration: `ai-dev init` runs the wizard, detects profile and language, lets the developer select tools and components, renders each tool's agents/skills/rules/hooks/MCP/commands into the repository, copies the `ai-dev/` runtime folder, and writes `ai-dev/install.lock.json`. `install.sh` then handles runtime wiring only: project.env knobs, host ports from the registry, the compose override, `dgit.sh`, and the state folder. When `ai-dev/install.lock.json` exists, `install.sh` skips the symlink and kit-link steps (those are now owned by the CLI) and refuses to replace a real `ai-dev/` folder.
+
 ### 8.2 Sequence
 
 ```mermaid
 sequenceDiagram
   actor Dev as Developer
+  participant CLI as ai-dev init
   participant IN as install.sh
   participant TK as foreign-toolkit check
-  participant PR as lib/profile.sh
-  participant PT as lib/ports.sh
+  participant PR as detect profile/language
+  participant PT as ports registry
   participant FS as Repo files
   participant EX as git info/exclude
   participant ST as local-dev state
-  Dev->>IN: run install.sh from the repo
+  Dev->>CLI: init --tools <tools>
+  CLI->>TK: foreign toolkit present?
+  TK-->>CLI: none (otherwise exit 2, nothing changed)
+  CLI->>PR: detect language, then profile
+  PR-->>CLI: for example nestjs-typescript + compose-app
+  CLI->>FS: render tool-native config (.github/, .kilo/, .opencode/, .agents/, .cursor/, .claude/, AGENTS.md, CLAUDE.md)
+  CLI->>FS: copy ai-dev/ runtime folder (guards, hooks, scripts, VERSION)
+  CLI->>FS: write ai-dev/install.lock.json
+  CLI->>EX: write managed block (git exclusion policy)
+  Dev->>IN: run install.sh
   IN->>TK: managed block or kit links of another toolkit?
   TK-->>IN: none (otherwise exit 2, nothing changed)
-  IN->>PR: detect language, then profile
-  PR-->>IN: for example nestjs-typescript + compose-app
   IN->>PT: row for this project in registry/ports.tsv
   PT-->>IN: existing row, or newly allocated api and health ports
-  IN->>FS: create ai-dev symlink, dgit.sh symlink
-  IN->>FS: link kit items chosen from the manifest
-  IN->>EX: write ONE managed block with every created path
-  IN->>ST: create project.env, env/database.env (empty), README
+  IN->>FS: write project.env knobs
   IN->>FS: render docker-compose.override.yaml only if absent
+  IN->>FS: dgit.sh symlink (compose-app only)
+  IN->>ST: create state folder
   IN-->>Dev: list of ok, fixed, warn and drift items
 ```
 
-**Takeaway.** The installer only creates untracked things, and it refuses to guess when another toolkit is present.
+**Takeaway.** `ai-dev init` renders committed, tool-native configuration; `install.sh` wires the untracked runtime (ports, override, dgit). The installer only creates untracked things, and it refuses to guess when another toolkit is present.
 
 ### 8.3 Detection
 
@@ -309,7 +320,7 @@ Both can be fixed by `--profile` and `--language`, or by `AIDEV_PROFILE` and `AI
 | `compose-app` | yes | yes | yes | yes | yes |
 | `terraform`, `library`, `node`, `python`, `php`, `plain` | no | no | no | no | no |
 
-Profiles without a container still get the kit links, the notes folder and the exclude block.
+Profiles without a container still get the rendered kit items, the notes folder and the exclude block.
 
 ### 8.5 Which kit items a repository gets
 
@@ -326,17 +337,27 @@ Each link is relative and goes through the repository's own `ai-dev` symlink, fo
 
 ### 8.6 The exclude block
 
+Installed files are committed to git by default. With `ai-dev init --gitignore=local` they are written into a managed block of
+`.git/info/exclude` (personal, not shared); with `--gitignore=shared` they go into a managed region of `.gitignore`. The choice is
+stored in `ai-dev/install.lock.json` and reapplied on `update` and `uninstall`. `ai-dev/backups/` is always excluded; `ai-dev/install.lock.json`
+is never excluded.
+
 ```text
-# >>> ai-dev managed (do not edit inside; rerun install.sh) >>>
-ai-dev
-dgit.sh
-docker-compose.override*
+# >>> ai-dev:installed (managed, do not edit inside) >>>
+.github/agents/aidev-planner.agent.md
 .github/skills/aidev-story-workflow
-...one line per kit link...
-# <<< ai-dev managed <<<
+kilo.jsonc
+# <<< ai-dev:installed <<<
+
+# >>> ai-dev:backups (managed, do not edit inside) >>>
+ai-dev/backups/
+ai-dev/local-dev/
+ai-dev/config/ai-dev.local.env
+# <<< ai-dev:backups <<<
 ```
 
-Lines outside the block are kept exactly as written. The block lists only what this repository actually got. Patterns that end with `/` would match only directories, so symlinks are listed without a trailing slash.
+Lines outside the managed blocks are kept exactly as written. The block lists only what this repository actually got. The `ai-dev` CLI owns
+these blocks; `install.sh` reports them as `info: managed by ai-dev CLI` when `--check` is run.
 
 ### 8.7 Where project settings are stored
 
@@ -524,9 +545,9 @@ flowchart LR
   H --> M["Human review and merge"]
 ```
 
-Rules that do not bend (from [`AGENTS.md`](../AGENTS.md) for toolkit development and [`agent-kit/AGENTS.md`](../agent-kit/AGENTS.md) for wired repositories):
+Rules that do not bend (from [`AGENTS.md`](../AGENTS.md) for toolkit development and from the canonical golden-rules instruction for wired repositories):
 
-**For wired repositories** (using `agent-kit/AGENTS.md`):
+**For wired repositories** (the managed `rules` region of the project's `AGENTS.md`):
 - No code before an approved plan. Approval is two things: the developer's yes, and `approve.sh`, which writes an expiry timestamp. The agent cannot write that marker (guard G1).
 - Every action is logged straight away in `<STORY-ID>/logs/`.
 - Pushes and pull request writes need a fresh yes each time. Merging is never done by an agent. Automated assistant reviews are not requested by agents.
@@ -617,7 +638,86 @@ coverage fails instead of reporting 0 %; a Vitest config below the root without 
 by hand and a false survivor stops the run; the diagram scan works on a temporary copy of the source. The gate report judges only the
 functions a story changed (the scope rule of `aidev-ub-mode`). uml-viewer declares no licence: it is cloned into the local volume only.
 
+### 11.7 The installer CLI and the tool strategies
+
+<a id="the-installer-cli"></a>The `ai-dev` command ([dev-tools/core/bin/ai-dev](../dev-tools/core/bin/ai-dev)) is the Python installer in
+[dev-tools/installer/](../dev-tools/installer). It renders one **canonical kit** into the native configuration of every supported tool and
+writes it into the project as real files, so the configuration is reviewable in a pull request and works on a machine without the toolkit.
+
+```mermaid
+flowchart LR
+  M["agent-kit/model/<br/>canonical kit"] --> S["strategies/<br/>one per tool"]
+  S --> P["planner<br/>dedupe and conflict check"]
+  P --> E["executor<br/>atomic writes, backups, lock"]
+  E --> C["tool-native files"]
+  E --> R["ai-dev/<br/>runtime folder"]
+  W["wizard"] --> P
+```
+
+| Piece | What it does |
+| --- | --- |
+| `aidev_installer/strategies/` | one class per tool (`copilot`, `kilo`, `opencode`, `antigravity`, `cursor`, `claude`); `plan()` is pure and returns artifacts |
+| `aidev_installer/plan.py` | merges the artifacts of every selected tool: identical files merge and record every owner, incompatible content is a hard conflict |
+| `aidev_installer/executor.py` | writes atomically, backs up overwritten files into `ai-dev/backups/`, and writes `ai-dev/install.lock.json` last |
+| `aidev_installer/wizard.py` | asks the questions, shows the plan and the diffs, and writes only after the developer confirms |
+| `aidev_installer/migrate.py` | replaces a legacy symlink wiring with the rendered files and the runtime folder |
+| `agent-kit/model/runtime.json` | the data that lists every file copied into the project's `ai-dev/` folder |
+
+The **lock file** makes updates a three-way decision: the old hash says what ai-dev wrote, the disk says what the project has now, and the
+new render says what the toolkit wants. Unchanged files are replaced, locally changed files are kept and reported, and a file that both
+sides changed is written next to the original as `.ai-dev-new` and reported as a conflict. The per-tool output is documented in
+[installer-tools.md](installer-tools.md).
+
+#### Host dependencies
+
+The toolkit needs only a few host tools; everything else runs in Docker.
+
+| Dependency | Minimum | Why |
+|---|---|---|
+| Docker Engine | Compose 2.24 or newer | builds and runs the application, the data stack and the vector stack |
+| `git` | any | repositories, commits, the default branch |
+| `bash` | any | the installer and runtime scripts |
+| `curl` | any | health checks, HTTP probes |
+| `jq` | any | JSON output (`--json`) and the registry |
+| `python3` | 3.10 or newer | the `ai-dev` CLI and the guard hooks |
+| Ollama | `nomic-embed-text:v1.5` | the vector stack embeddings (host port 11434) |
+
+#### CLI command reference
+
+Entry point: `dev-tools/core/bin/ai-dev` (a bash shim that runs `python3 -m aidev_installer`). Run it from inside the repository you want to wire.
+
+```text
+ai-dev <command> [options]
+
+  init        interactive wizard (default when TTY and no lock); non-interactive with --yes + flags
+  update      re-render installed artifacts from the current toolkit (three-way decision against install.lock.json)
+  verify      drift check, read-only; alias: check; --json
+  uninstall   remove artifacts owned by ai-dev; --tool ID removes only one tool
+  plan        print artifacts and diffs without writing (dry run)
+  list-tools  list registered installation strategies with detection evidence
+  doctor      python version, runtime path, toolkit version, guard self-test per dialect
+```
+
+Options (apply to every command that takes them):
+
+| Option | Meaning |
+|---|---|
+| `--tools copilot,kilo,opencode,antigravity,cursor,claude` | comma-separated tools to install |
+| `--components agents,skills,rules,hooks,mcp,commands` | comma-separated components to install |
+| `--profile X` | force the project profile (compose-app, terraform, library, node, python, php, plain) |
+| `--language Y` | force the language (nestjs-typescript, typescript, python, php, none) |
+| `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is to commit them |
+| `--yes` | accept confirmations; run non-interactively |
+| `--dry-run` | show changes without writing |
+| `--json` | emit machine-readable JSON |
+| `--force` | replace unowned files |
+| `--theirs` | prefer toolkit content on conflict |
+| `--rewrite-jsonc` | allow JSONC comments to be discarded during rewrite |
+
+Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
+
 ---
+
 
 ## 12. Live evidence: real guard decisions
 

@@ -27,6 +27,11 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from aidev_guard_io import parse_dialect, render_output, to_guard_payload, normalize_payload
+
 TOOLKIT = os.path.realpath(os.environ.get("AIDEV_HOME") or os.path.join(HERE, "..", "..", ".."))
 NOTES_ROOT = os.path.join(TOOLKIT, "projects-dev-notes")
 TOOLKIT_LINK = "ai-dev"
@@ -41,13 +46,8 @@ DEFAULT_HOST_TOOLS = ["pnpm", "npm", "npx", "yarn", "corepack", "node", "tsc", "
                       "crapper", "dryer", "mutator", "clj", "clojure", "java", "uv"]
 
 
-def emit(decision=None, reason="", message=None):
-    out = {}
-    if decision:
-        out["hookSpecificOutput"] = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
-    if message:
-        out["systemMessage"] = message
-    print(json.dumps(out))
+def emit(decision: str | None = None, reason: str = "", message: str | None = None, dialect: str = "claude") -> None:
+    print(json.dumps(render_output(dialect, decision, reason, message)))
 
 
 def load_conf():
@@ -164,8 +164,9 @@ def evaluate(payload, conf):
                 command = tool_input[k]
                 break
     paths = find_paths(tool_input)
-    is_edit = bool(re.search(r"edit|create|write|replace|patch|apply|delete|rename|move", low)) and not command
-    is_mcp = low.startswith("mcp") or "github" in low or "gitkraken" in low
+    category = payload.get("_tool_category") or ""
+    is_edit = (category == "edit" or bool(re.search(r"edit|create|write|replace|patch|apply|delete|rename|move", low))) and not command
+    is_mcp = category == "mcp" or low.startswith("mcp") or "github" in low or "gitkraken" in low
     deny, ask = [], []
     bare = strip_quotes(command)
     flat = []
@@ -295,28 +296,50 @@ def evaluate(payload, conf):
     return deny, ask
 
 
-def main():
+def run(dialect: str) -> None:
     try:
-        payload = json.load(sys.stdin)
+        raw = json.load(sys.stdin)
     except ValueError:
-        emit()
-        return
-    event = str(payload.get("hook_event_name") or payload.get("hookEventName") or "")
-    if event == "UserPromptSubmit" or ("prompt" in payload and not (payload.get("tool_name") or payload.get("toolName"))):
-        text = str(payload.get("prompt") or "")
-        if SECRET_SHAPES.search(text):
-            emit(message="G9: your message contains something shaped like a credential (token, key or JWT). It is now in this "
-                         "conversation; rotate it, and clear any IDE text selection of .env files before sending.")
-        else:
+        if dialect == "claude":
             emit()
+        else:
+            emit("deny", "unreadable hook input", dialect=dialect)
+        return
+    if dialect == "claude":
+        payload = raw
+        event = str(payload.get("hook_event_name") or payload.get("hookEventName") or "")
+        prompt = str(payload.get("prompt") or "")
+        has_tool = bool(payload.get("tool_name") or payload.get("toolName"))
+    else:
+        normalized = normalize_payload(raw, dialect)
+        payload = to_guard_payload(raw, dialect)
+        event = normalized["event"]
+        prompt = normalized["prompt"]
+        has_tool = bool(normalized["tool"])
+    if event == "UserPromptSubmit" or (prompt and not has_tool):
+        if SECRET_SHAPES.search(prompt):
+            emit(message="G9: your message contains something shaped like a credential (token, key or JWT). It is now in this "
+                         "conversation; rotate it, and clear any IDE text selection of .env files before sending.", dialect=dialect)
+        else:
+            emit(dialect=dialect)
         return
     deny, ask = evaluate(payload, load_conf())
     if deny:
-        emit("deny", "; ".join(f"{g}: {r}" for g, r in dict.fromkeys(deny)))
+        emit("deny", "; ".join(f"{g}: {r}" for g, r in dict.fromkeys(deny)), dialect=dialect)
     elif ask:
-        emit("ask", "; ".join(f"{g}: {r}" for g, r in dict.fromkeys(ask)))
+        emit("ask", "; ".join(f"{g}: {r}" for g, r in dict.fromkeys(ask)), dialect=dialect)
     else:
-        emit("allow", "")
+        emit("allow", "", dialect=dialect)
+
+
+def main(argv: list[str] | None = None) -> None:
+    dialect = parse_dialect(argv)
+    try:
+        run(dialect)
+    except Exception:
+        if dialect == "claude":
+            raise
+        emit("deny", "internal guard error", dialect=dialect)
 
 
 if __name__ == "__main__":

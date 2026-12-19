@@ -37,6 +37,11 @@ import shlex
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from aidev_guard_io import parse_dialect, render_output, to_guard_payload, normalize_payload
+
 TOOLKIT = os.path.realpath(os.environ.get("AIDEV_HOME") or os.path.join(HERE, "..", "..", ".."))
 NOTES_ROOT = os.path.join(TOOLKIT, "projects-dev-notes")
 
@@ -44,9 +49,8 @@ NOTES_ROOT = os.path.join(TOOLKIT, "projects-dev-notes")
 OPENSPEC_CHANGES_PATTERN = re.compile(r'openspec/changes/[a-z0-9-]+/')
 
 
-def out(decision, reason):
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
-                                             "permissionDecisionReason": "planner limit: " + reason}}))
+def out(decision: str, reason: str, dialect: str = "claude") -> None:
+    print(json.dumps(render_output(dialect, decision, "planner limit: " + reason)))
 
 
 def repo_project(cwd):
@@ -75,7 +79,7 @@ GRANDFATHERED_FOLDERS = {
     "general-integration", "listomenu-vps-dual-api", "sse-cors-fix", "working-with-knginx",
     "OPENSPEC_FIX_ADMIN_URL_E2E_ERRORS_SPECS", "LMG-AIDEV-INSTALL", "LMG-DEV-OPTIMIZATION",
     "LMG-LOCAL-ORCHESTRATION", "LMG-REMOVE-LISTO-ASSISTED", "LMG-CLOUDFLARE", "LMG-002",
-    "E2E-TESTS-FIX", "PROXY-LOCAL", "LMG-003-PLAN-ORGANIZATION"
+    "E2E-TESTS-FIX", "PROXY-LOCAL", "LMG-003-PLAN-ORGANIZATION", "EX-1"
 }
 
 
@@ -176,10 +180,9 @@ def validate_story_structure(path, project, cwd, is_write=True):
         # Validate STORY-ID format (first folder under project)
         story_id = parts[0] if parts else ""
         if story_id:
-            # Check if grandfathered
             if story_id in GRANDFATHERED_FOLDERS:
-                pass  # Grandfathered, allow
-            elif not STORY_ID_PATTERN.match(story_id):
+                return True, ""
+            if not STORY_ID_PATTERN.match(story_id):
                 return False, f"invalid STORY-ID format: {story_id} (must be kebab-case: lmg-003, e2e-tests-fix, etc.)"
         
         # If we have at least 2 parts (STORY-ID + artifact type), validate the structure
@@ -577,59 +580,79 @@ def check_command(cmd, project, cwd):
     return "allow", ""
 
 
-def main():
+def run(dialect: str) -> None:
     try:
-        p = json.load(sys.stdin)
+        raw = json.load(sys.stdin)
     except ValueError:
-        out("deny", "unreadable hook input")
+        out("deny", "unreadable hook input", dialect=dialect)
         return
-    name = str(p.get("tool_name") or p.get("toolName") or "")
-    ti = p.get("tool_input") or p.get("toolArgs") or {}
-    if isinstance(ti, str):
-        try:
-            ti = json.loads(ti)
-        except ValueError:
-            ti = {"command": ti}
-    cwd = p.get("cwd") or os.getcwd()
+    if dialect == "claude":
+        p = raw
+        name = str(p.get("tool_name") or p.get("toolName") or "")
+        ti = p.get("tool_input") or p.get("toolArgs") or {}
+        if isinstance(ti, str):
+            try:
+                ti = json.loads(ti)
+            except ValueError:
+                ti = {"command": ti}
+        cwd = p.get("cwd") or os.getcwd()
+        category = ""
+    else:
+        p = to_guard_payload(raw, dialect)
+        normalized = normalize_payload(raw, dialect)
+        name = normalized["tool"]
+        ti = p["tool_input"]
+        cwd = normalized["cwd"]
+        category = p.get("_tool_category") or ""
     project = repo_project(cwd)
     command = ""
     if isinstance(ti, dict):
         command = next((ti[k] for k in ("command", "cmd", "commandLine") if isinstance(ti.get(k), str)), "")
 
-    if command or (TERMINAL.search(name) and not WRITE_FILE.search(name)):
+    if command or (category == "shell" or (TERMINAL.search(name) and not WRITE_FILE.search(name))):
         d, why = check_command(command, project, cwd)
-        out(d, why)
+        out(d, why, dialect=dialect)
         return
     paths = []
     paths_in(ti, paths)
-    if re.match(r"^(mcp|github|gitkraken)", name, re.I):
+    if category == "mcp" or re.match(r"^(mcp|github|gitkraken)", name, re.I):
         if re.match(r"^(mcp_)?github(-mcp-server)?[-_](get|list|search)", name, re.I):
-            out("allow", "")
+            out("allow", "", dialect=dialect)
         else:
-            out("deny", f"tool '{name}' is not on the planner allowlist (read, search, skills, notes edits, allowlisted commands)")
+            out("deny", f"tool '{name}' is not on the planner allowlist (read, search, skills, notes edits, allowlisted commands)", dialect=dialect)
         return
     if WRITE_FILE.search(name):
         if not paths:
-            out("deny", "cannot tell which file this edit targets")
+            out("deny", "cannot tell which file this edit targets", dialect=dialect)
             return
         for path in paths:
             if secret_path(path):
-                out("deny", "class-A secret location")
+                out("deny", "class-A secret location", dialect=dialect)
                 return
             ok, why = validate_story_structure(path, project, cwd, is_write=True)
             if not ok:
-                out("deny", f"{path}: {why}. The planner writes only under ai-dev/projects-dev-notes/{project or '<project>'}/ with proper STORY-ID structure")
+                out("deny", f"{path}: {why}. The planner writes only under ai-dev/projects-dev-notes/{project or '<project>'}/ with proper STORY-ID structure", dialect=dialect)
                 return
-        out("allow", "")
+        out("allow", "", dialect=dialect)
         return
     if READ_ONLY.search(name) or re.match(r"^(mcp_)?github(-mcp-server)?[-_](get|list|search)", name, re.I):
         for path in paths:
             if secret_path(path):
-                out("deny", "class-A secret location")
+                out("deny", "class-A secret location", dialect=dialect)
                 return
-        out("allow", "")
+        out("allow", "", dialect=dialect)
         return
-    out("deny", f"tool '{name}' is not on the planner allowlist (read, search, skills, notes edits, allowlisted commands)")
+    out("deny", f"tool '{name}' is not on the planner allowlist (read, search, skills, notes edits, allowlisted commands)", dialect=dialect)
+
+
+def main(argv: list[str] | None = None) -> None:
+    dialect = parse_dialect(argv)
+    try:
+        run(dialect)
+    except Exception:
+        if dialect == "claude":
+            raise
+        out("deny", "internal planner guard error", dialect=dialect)
 
 
 if __name__ == "__main__":

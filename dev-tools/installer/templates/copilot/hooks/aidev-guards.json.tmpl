@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 ai-dev/hooks/aidev-guards.py --dialect copilot",
+        "timeoutSec": 15
+      }
+    ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "python3 ai-dev/hooks/aidev-guards.py --dialect copilot",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

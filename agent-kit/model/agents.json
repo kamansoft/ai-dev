@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "agents": [
+    {
+      "id": "aidev-planner",
+      "title": "ai-dev Planner",
+      "description": "Plans a story before any code - startup checks, research, CONTEXT.md, plan files and the approval request. Use first for a new story or ticket; it never edits project source.",
+      "body": "agents/aidev-planner.body.md",
+      "capabilities": {
+        "read": true,
+        "search": true,
+        "web": true,
+        "delegate": false,
+        "edit": "notes-story",
+        "execute": "readonly-allowlist"
+      },
+      "skills": [
+        "aidev-story-workflow",
+        "aidev-vector-stack",
+        "aidev-document-writer",
+        "aidev-coding-standards",
+        "aidev-ub-mode",
+        "aidev-architecture-diagrams"
+      ],
+      "hooks": [
+        "planner-guard",
+        "guards"
+      ],
+      "role": "primary",
+      "available_as_subagent": false
+    },
+    {
+      "id": "aidev-implementer",
+      "title": "ai-dev Implementer",
+      "description": "Implements an approved plan in Docker following the language's coding standards, logging every action and committing safely. Use only after the developer approved the plan; it never pushes, merges or opens pull requests without an explicit yes.",
+      "body": "agents/aidev-implementer.body.md",
+      "capabilities": {
+        "read": true,
+        "search": true,
+        "web": true,
+        "delegate": false,
+        "edit": "any",
+        "execute": "any"
+      },
+      "skills": [
+        "aidev-coding-standards",
+        "aidev-ub-mode",
+        "aidev-quality-gates",
+        "aidev-architecture-diagrams",
+        "aidev-local-env",
+        "aidev-story-workflow",
+        "aidev-git-workflow",
+        "aidev-vector-stack"
+      ],
+      "hooks": [
+        "guards"
+      ],
+      "role": "primary",
+      "available_as_subagent": false
+    },
+    {
+      "id": "aidev-verifier",
+      "title": "ai-dev Verifier",
+      "description": "Verifies an implemented story - lint, typecheck, tests in Docker, a standards review of the diff, request validation and acceptance reports. Use after implementation; it reports problems and does not rewrite code.",
+      "body": "agents/aidev-verifier.body.md",
+      "capabilities": {
+        "read": true,
+        "search": true,
+        "web": true,
+        "delegate": false,
+        "edit": "notes-logs",
+        "execute": "any"
+      },
+      "skills": [
+        "aidev-document-writer",
+        "aidev-story-workflow",
+        "aidev-coding-standards",
+        "aidev-quality-gates",
+        "aidev-ub-mode",
+        "aidev-architecture-diagrams",
+        "aidev-acceptance-evidence",
+        "aidev-local-env"
+      ],
+      "hooks": [
+        "guards"
+      ],
+      "role": "primary",
+      "available_as_subagent": true
+    }
+  ]
+}

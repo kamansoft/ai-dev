@@ -48,6 +48,8 @@ STATE_DIR="$(resolve_state_dir "$REPO_ROOT")"
 TEMPLATES="$AIDEV_HOME/dev-tools/core/templates"
 DGIT_TARGET="ai-dev/dev-tools/core/bin/dgit.sh"
 OVERRIDE="$REPO_ROOT/docker-compose.override.yaml"
+CLI_MANAGED=false
+[[ -f "$REPO_ROOT/ai-dev/install.lock.json" ]] && CLI_MANAGED=true
 
 DRIFT=0
 RECORDS="$(mktemp)"; trap 'rm -f "$RECORDS"' EXIT
@@ -139,9 +141,11 @@ if [[ "$RUNTIME" == true ]]; then
   [[ -n "$APP_SERVICE" ]] || rec drift app-service "no compose service with a build section; set AIDEV_APP_SERVICE in project.env"
 fi
 
-# 4. the ai-dev link ------------------------------------------------------------------------------------------
+# 4. the ai-dev link or CLI-managed runtime -------------------------------------------------------------------
 link="$REPO_ROOT/ai-dev"
-if [[ -e "$link" && "$(cd "$link" && pwd -P)" == "$AIDEV_HOME" ]]; then rec ok link "ai-dev -> $AIDEV_HOME"
+if [[ "$CLI_MANAGED" == true ]]; then
+  rec info link "ai-dev folder: managed by ai-dev CLI"
+elif [[ -e "$link" && "$(cd "$link" && pwd -P)" == "$AIDEV_HOME" ]]; then rec ok link "ai-dev -> $AIDEV_HOME"
 elif [[ -L "$link" && ! -e "$link" ]]; then
   if [[ "$CHECK_ONLY" == true ]]; then rec drift link "ai-dev is a dangling link (the toolkit moved?)"
   else ln -sfn "$(realpath --relative-to="$REPO_ROOT" "$AIDEV_HOME")" "$link"; rec fixed link "repaired the dangling ai-dev link"; fi
@@ -166,7 +170,13 @@ KIT_PATTERNS=()
 while IFS=$'\t' read -r item kind lpath; do
   [[ -n "${item:-}" ]] || continue
   KIT_PATTERNS+=("$lpath")
-  if [[ "$CHECK_ONLY" == true ]]; then st="$(kit_link_state "$REPO_ROOT" "$lpath" "$item")"; else st="$(kit_link_apply "$REPO_ROOT" "$lpath" "$item")"; fi
+  if [[ "$CLI_MANAGED" == true ]]; then
+    st="managed"
+  elif [[ "$CHECK_ONLY" == true ]]; then
+    st="$(kit_link_state "$REPO_ROOT" "$lpath" "$item")"
+  else
+    st="$(kit_link_apply "$REPO_ROOT" "$lpath" "$item")"
+  fi
   case "$st" in
     ok) rec ok "kit:$lpath" "kit link $lpath" ;;
     missing) if [[ "$CHECK_ONLY" == true ]]; then rec drift "kit:$lpath" "kit link $lpath missing"; else rec fixed "kit:$lpath" "created kit link $lpath"; fi ;;
@@ -174,12 +184,15 @@ while IFS=$'\t' read -r item kind lpath; do
     blocked-tracked) rec warn "kit:$lpath" "skipped $lpath: the path is TRACKED by git (never overwritten)" ;;
     blocked-exists) rec warn "kit:$lpath" "skipped $lpath: a real file or folder is there (never overwritten)" ;;
     no-item) rec warn "kit:$lpath" "the manifest lists $item but agent-kit/$item does not exist" ;;
+    managed) rec info "kit:$lpath" "info: managed by ai-dev CLI" ;;
   esac
 done < <(kit_rows "$PROFILE" "$LANGUAGE")
 [[ ${#KIT_PATTERNS[@]} -gt 0 ]] || rec info kit "the agent-kit manifest has no items for profile $PROFILE, language $LANGUAGE yet"
 
 # 7. .git/info/exclude: ONE managed block -------------------------------------------------------------------------
-if [[ -n "$EXCLUDE" ]]; then
+if [[ "$CLI_MANAGED" == true ]]; then
+  rec info exclude "info: managed by ai-dev CLI"
+elif [[ -n "$EXCLUDE" ]]; then
   PATTERNS=("ai-dev")
   [[ "$RUNTIME" == true ]] && PATTERNS+=("dgit.sh" "docker-compose.override*")
   PATTERNS+=("${KIT_PATTERNS[@]}")
@@ -212,8 +225,13 @@ if [[ "$UB_GATES" == true ]]; then
 fi
 pe="$STATE_DIR/project.env"
 if [[ "$CHECK_ONLY" == true ]]; then
-  if [[ ! -f "$pe" ]]; then rec drift state "project.env missing"
-  else for kv in "${KNOBS[@]}"; do grep -qE "^${kv%%=*}=" "$pe" || rec drift "knob:${kv%%=*}" "project.env lacks ${kv%%=*}"; done; fi
+  if [[ "$CLI_MANAGED" == true ]]; then
+    rec info state "info: managed by ai-dev CLI"
+  elif [[ ! -f "$pe" ]]; then
+    rec drift state "project.env missing"
+  else
+    for kv in "${KNOBS[@]}"; do grep -qE "^${kv%%=*}=" "$pe" || rec drift "knob:${kv%%=*}" "project.env lacks ${kv%%=*}"; done
+  fi
 else
   _SD_REPO_ROOT="$REPO_ROOT"; _SD_PROJECT_NAME="$PROJECT_NAME"
   ensure_state_dir "$REPO_ROOT" >/dev/null 2>&1
@@ -228,7 +246,7 @@ if [[ "$RUNTIME" == true && -n "$APP_SERVICE" && -n "$(ports_row "$PROJECT_NAME"
   render_into() {
     AIDEV_APP_SERVICE="$APP_SERVICE" AIDEV_APP_PORT="$APP_PORT" AIDEV_APP_HEALTH_PORT="${AIDEV_APP_HEALTH_PORT:-$APP_PORT}" AIDEV_APP_ALIAS="$ALIAS" \
     AIDEV_API_PORT="$API_PORT" AIDEV_HEALTH_PORT="$HEALTH_PORT" AIDEV_PGDATABASE="$PGDB" \
-    _SD_REPO_ROOT="$REPO_ROOT" _SD_PROJECT_NAME="$PROJECT_NAME" render_template "$TEMPLATES/docker-compose.override.yaml.tmpl" "$1"
+    _SD_REPO_ROOT="$REPO_ROOT" _SD_PROJECT_NAME="$PROJECT_NAME" _SD_STATE_DIR="$STATE_DIR" render_template "$TEMPLATES/docker-compose.override.yaml.tmpl" "$1"
   }
   if [[ ! -f "$OVERRIDE" ]]; then
     if [[ "$CHECK_ONLY" == true ]]; then rec drift override "docker-compose.override.yaml missing"

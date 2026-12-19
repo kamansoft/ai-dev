@@ -151,7 +151,7 @@ If building an evidence pack per the [AI Fluency Evidence Pack skill](https://gi
 
 | Dimension | Evidence Artifact | Location |
 |-----------|-------------------|----------|
-| **Delegation** | Planner agent spec with hard limit hook | `agent-kit/agents/aidev-planner.agent.md`, `agent-kit/hooks/aidev-planner-guard.py` |
+| **Delegation** | Planner agent spec with hard limit hook | `agent-kit/agents/aidev-planner.agent.md`, `dev-tools/core/hooks/aidev-planner-guard.py` |
 | | Story workflow with approval gate | `agent-kit/skills/aidev-story-workflow/SKILL.md` |
 | | Manifest mapping skills→profiles/languages | `agent-kit/manifest.tsv` |
 | **Description** | Plan template with mandatory sections | `agent-kit/skills/aidev-story-workflow/references/planning.md` |

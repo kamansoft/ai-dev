@@ -28,8 +28,8 @@ fi
 [[ "$project" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || err "invalid project name '$project'"
 
 # Only wired projects have a notes folder with local-dev/project.env (install.sh creates it).
-notes="$AIDEV_HOME/projects-dev-notes/$project"
-[[ -f "$notes/local-dev/project.env" ]] || err "'$project' is not wired (no $notes/local-dev/project.env). Run dev-tools/core/bin/install.sh in the repository."
+state="$(resolve_state_dir_for_project "$project")"
+[[ -f "$state/project.env" ]] || err "'$project' is not wired (no $state/project.env). Run dev-tools/core/bin/install.sh in the repository."
 
 docker info >/dev/null 2>&1 || err "Docker daemon not reachable"
 [[ "$(docker inspect -f '{{.State.Status}}' "$VS_CONTAINER" 2>/dev/null || true)" == running ]] \

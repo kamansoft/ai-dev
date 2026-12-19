@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "instructions": [
+    {
+      "id": "aidev-golden-rules",
+      "applies_to": "**",
+      "languages": [
+        "*"
+      ],
+      "body": "instructions/aidev-golden-rules.instructions.md",
+      "always_on": true
+    },
+    {
+      "id": "aidev-ub-mode",
+      "applies_to": "**/*.{ts,tsx,js,jsx,mjs,cjs,py}",
+      "languages": [
+        "nestjs-typescript",
+        "typescript",
+        "python"
+      ],
+      "body": "instructions/aidev-ub-mode.instructions.md",
+      "always_on": false
+    },
+    {
+      "id": "aidev-nestjs-typescript",
+      "applies_to": "**/*.ts",
+      "languages": [
+        "nestjs-typescript",
+        "typescript"
+      ],
+      "body": "instructions/aidev-nestjs-typescript.instructions.md",
+      "always_on": false
+    },
+    {
+      "id": "aidev-python",
+      "applies_to": "**/*.py",
+      "languages": [
+        "python"
+      ],
+      "body": "instructions/aidev-python.instructions.md",
+      "always_on": false
+    },
+    {
+      "id": "aidev-php",
+      "applies_to": "**/*.php",
+      "languages": [
+        "php"
+      ],
+      "body": "instructions/aidev-php.instructions.md",
+      "always_on": false
+    }
+  ]
+}

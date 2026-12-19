@@ -18,8 +18,27 @@ t_bad() { printf '  FAIL  %s\n' "$*"; FAIL=$((FAIL+1)); }
 trap 'rm -rf "$SB"' EXIT; rm -rf "$SB"
 
 hook() { printf '%s' "$2" | AIDEV_HOME="$TK" python3 "$1" 2>/dev/null; }
+hook_dialect() { printf '%s' "$3" | AIDEV_HOME="$TK" python3 "$1" --dialect "$2" 2>/dev/null; }
 decision() { jq -r '.hookSpecificOutput.permissionDecision // "none"' <<<"$1" 2>/dev/null; }
 reason() { jq -r '.hookSpecificOutput.permissionDecisionReason // .systemMessage // ""' <<<"$1" 2>/dev/null; }
+dialect_decision() {
+  local dialect="$1" out="$2"
+  case "$dialect" in
+    copilot) jq -r '.permissionDecision // "none"' <<<"$out" 2>/dev/null ;;
+    cursor) jq -r '.permission // "none"' <<<"$out" 2>/dev/null ;;
+    antigravity|plugin-json) jq -r '.decision // "none"' <<<"$out" 2>/dev/null ;;
+    *) jq -r '.hookSpecificOutput.permissionDecision // "none"' <<<"$out" 2>/dev/null ;;
+  esac
+}
+dialect_reason() {
+  local dialect="$1" out="$2"
+  case "$dialect" in
+    copilot) jq -r '.permissionDecisionReason // ""' <<<"$out" 2>/dev/null ;;
+    cursor) jq -r '.user_message // ""' <<<"$out" 2>/dev/null ;;
+    antigravity|plugin-json) jq -r '.reason // ""' <<<"$out" 2>/dev/null ;;
+    *) jq -r '.hookSpecificOutput.permissionDecisionReason // ""' <<<"$out" 2>/dev/null ;;
+  esac
+}
 # chk <name> <hook> <expected decision> <reason regex or -> <payload>
 chk() {
   local n="$1" h="$2" want="$3" rx="$4" p="$5" out got why
@@ -231,6 +250,76 @@ chk "planner: ub.sh uml ir without --out" "$PLANNER" deny 'required' "$(B "$UB u
 chk "planner: ub.sh uml ir with an unknown option" "$PLANNER" deny 'not allowed' "$(B "$UB uml ir --policy p.edn --out $NOTES/app/ex-2/tmp --exec x")"
 for c in "$UB gate --story ex-2" "$UB crap" "$UB mutate src" "$UB init --uml" "$UB uml render --ir x --out $NOTES/app/ex-2/tmp/c.md | cat"; do
   chk "planner: refused $c" "$PLANNER" deny - "$(B "$c")"; done
+
+echo "== guard dialects"
+DC() {
+  local dialect="$1" command="$2" d="$R"
+  case "$dialect" in
+    copilot) jq -nc --arg c "$command" --arg d "$d" '{toolName:"bash",toolArgs:{command:$c},cwd:$d}' ;;
+    cursor) jq -nc --arg c "$command" --arg d "$d" '{tool_name:"bash",tool_input:{command:$c},cwd:$d}' ;;
+    antigravity) jq -nc --arg c "$command" --arg d "$d" '{toolCall:{name:"run_command",args:{CommandLine:$c}},cwd:$d}' ;;
+    plugin-json) jq -nc --arg c "$command" --arg d "$d" '{tool:"bash",args:{command:$c},cwd:$d}' ;;
+  esac
+}
+DE() {
+  local dialect="$1" path="$2" d="$R"
+  case "$dialect" in
+    copilot) jq -nc --arg p "$path" --arg d "$d" '{toolName:"Write",toolArgs:{filePath:$p,content:"x"},cwd:$d}' ;;
+    cursor) jq -nc --arg p "$path" --arg d "$d" '{tool_name:"Write",tool_input:{filePath:$p,content:"x"},cwd:$d}' ;;
+    antigravity) jq -nc --arg p "$path" --arg d "$d" '{toolCall:{name:"write_file",args:{filePath:$p,content:"x"}},cwd:$d}' ;;
+    plugin-json) jq -nc --arg p "$path" --arg d "$d" '{tool:"write_file",args:{filePath:$p,content:"x"},cwd:$d}' ;;
+  esac
+}
+chk_dialect() {
+  local n="$1" h="$2" dialect="$3" want="$4" rx="$5" payload="$6" out got why
+  out="$(hook_dialect "$h" "$dialect" "$payload")"; got="$(dialect_decision "$dialect" "$out")"; why="$(dialect_reason "$dialect" "$out")"
+  if [[ "$got" == "$want" ]] && grep -Eq -- "$rx" <<<"$why"; then t_ok "$n -> $got"; else t_bad "$n (wanted $want $rx; got $got: $why)"; fi
+}
+for dialect in copilot cursor antigravity plugin-json; do
+  chk_dialect "$dialect G2 secret path" "$GUARD" "$dialect" deny G2 "$(DC "$dialect" 'cat .env')"
+  chk_dialect "$dialect G4 merge" "$GUARD" "$dialect" deny G4 "$(DC "$dialect" 'git merge feat/x')"
+  chk_dialect "$dialect G5 staging" "$GUARD" "$dialect" deny G5 "$(DC "$dialect" 'git add -A')"
+  chk_dialect "$dialect planner limit" "$PLANNER" "$dialect" deny 'outside the notes' "$(DE "$dialect" "$R/src/main.ts")"
+done
+out="$(hook_dialect "$GUARD" copilot 'not json')"; got="$(dialect_decision copilot "$out")"
+[[ "$got" == deny ]] && t_ok "copilot crash fails closed" || t_bad "copilot crash: $out"
+out="$(hook_dialect "$GUARD" antigravity 'not json')"; got="$(dialect_decision antigravity "$out")"
+[[ "$got" == deny ]] && t_ok "antigravity internal error self-denies" || t_bad "antigravity crash: $out"
+out="$(hook_dialect "$GUARD" copilot "$(DC copilot 'git add -A')")"
+[[ "$(jq -r 'keys | sort | join(",")' <<<"$out" 2>/dev/null)" == "permissionDecision,permissionDecisionReason" ]] && t_ok "copilot denial has the exact schema" || t_bad "copilot schema: $out"
+out="$(hook_dialect "$GUARD" cursor "$(DC cursor 'git add -A')")"
+[[ "$(jq -r 'keys | sort | join(",")' <<<"$out" 2>/dev/null)" == "agent_message,permission,user_message" ]] && t_ok "cursor denial has the exact schema" || t_bad "cursor schema: $out"
+out="$(hook_dialect "$GUARD" antigravity "$(DC antigravity 'git add -A')")"
+[[ "$(jq -r 'keys | sort | join(",")' <<<"$out" 2>/dev/null)" == "decision,reason" ]] && t_ok "antigravity denial has the exact schema" || t_bad "antigravity schema: $out"
+out="$(hook_dialect "$GUARD" plugin-json "$(DC plugin-json 'git add -A')")"
+[[ "$(jq -r 'keys | sort | join(",")' <<<"$out" 2>/dev/null)" == "decision,reason" ]] && t_ok "plugin-json denial has the exact schema" || t_bad "plugin-json schema: $out"
+if python3 - "$TK/dev-tools/core/hooks/aidev_guard_io.py" <<'PY'
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("aidev_guard_io", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+assert module.normalize_tool_name("BASH") == "shell"
+assert module.normalize_tool_name("PowerShell") == "shell"
+assert module.normalize_tool_name("Shell") == "shell"
+assert module.normalize_tool_name("run_command") == "shell"
+assert module.normalize_tool_name("EDIT") == "edit"
+assert module.normalize_tool_name("Create") == "edit"
+assert module.normalize_tool_name("write") == "edit"
+assert module.normalize_tool_name("Write") == "edit"
+assert module.normalize_tool_name("Edit") == "edit"
+assert module.normalize_tool_name("apply_patch") == "edit"
+assert module.normalize_tool_name("str_replace_editor") == "edit"
+assert module.normalize_tool_name("write_file") == "edit"
+assert module.normalize_tool_name("edit_file") == "edit"
+assert module.normalize_tool_name("Delete") == "edit"
+assert module.normalize_tool_name("mcp__server__tool") == "mcp"
+assert module.normalize_tool_name("MCP:server:tool") == "mcp"
+assert module.normalize_tool_name("mcp_server_tool") == "mcp"
+assert module.normalize_tool_name("call_mcp_tool") == "mcp"
+assert module.normalize_tool_name("github-mcp-server-create_issue", ("github-mcp-server",)) == "mcp"
+PY
+then t_ok "tool names normalize case-insensitively by category"; else t_bad "tool-name normalization"; fi
 
 echo "== result"
 echo "$PASS passed, $FAIL failed"

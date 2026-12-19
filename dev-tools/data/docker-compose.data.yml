@@ -16,7 +16,7 @@ services:
     container_name: ${AIDEV_PREFIX:-aidev}-postgres
     image: ${AIDEV_POSTGRES_IMAGE:-pgvector/pgvector:pg17}
     env_file:
-      - ./env/data.env
+      - ${AIDEV_DATA_ENV:-./env/data.env}
     ports:
       - "127.0.0.1:${AIDEV_POSTGRES_PORT:-25432}:5432"
     volumes:
