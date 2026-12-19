@@ -19,25 +19,36 @@ installing anything globally.
 
 ### Install in 5 commands
 
-The commands below wire a sample project that ships with the toolkit. Replace `/path/to/ai-dev` with the folder you cloned this into;
-for your own project, skip the first line and `cd` into your repository instead.
+Wire a sample project that ships with the toolkit. Replace `/path/to/ai-dev` with the folder you cloned this into; for your own project, skip step 1 and `cd` into your repository instead.
 
-<!-- walkthrough:start -->
+| # | Command | What it does |
+|---|---------|--------------|
+| 1 | `cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"` | Copies the sample out of the toolkit and makes its first commit |
+| 2 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Runs the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json` |
+| 3 | `/path/to/ai-dev/dev-tools/core/bin/install.sh` | Wires the runtime: picks profile/language, allocates host ports, writes the compose override and `dgit.sh` |
+| 4 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
+| 5 | `curl -s "http://127.0.0.1:$(awk -F'\t' '$1=="python-api" {print $3}' /path/to/ai-dev/registry/ports.tsv)/db"` | Calls the application; the answer is its database name and a pgvector value, proving it reached `aidev-postgres` by name |
+
+Copy-paste all five at once:
+
 ```bash
+# 1. Copy the sample and commit it
 cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"
+
+# 2. Install the toolkit configuration
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
+
+# 3. Wire the runtime
 /path/to/ai-dev/dev-tools/core/bin/install.sh
+
+# 4. Start the shared data stack and the application
 /path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
+
+# 5. Call the application
 curl -s "http://127.0.0.1:$(awk -F'\t' '$1=="python-api" {print $3}' /path/to/ai-dev/registry/ports.tsv)/db"
 ```
-<!-- walkthrough:end -->
 
-1. Copies the sample out of the toolkit and makes its first commit.
-2. **Installs** it: `ai-dev init` runs the wizard that renders Copilot configuration, copies the `ai-dev/` runtime, and writes
-   `ai-dev/install.lock.json`.
-3. **Wires** the runtime: `install.sh` picks the profile and language, chooses host ports, writes the compose override and `dgit.sh`.
-4. Starts the **shared Postgres + pgvector** (once per machine) and then the **application** on the shared network `aidev-net`.
-5. Calls it: the answer is its database name and a pgvector value, proving it reached `aidev-postgres` by name.
+**What just happened:** You went from a bare sample to a running application in one shot. Step 1 is the only one that touches your repo; steps 2–5 use the toolkit. The `ai-dev` CLI wizard works without Docker, Ollama, or the vector stack — those are add-ons you enable later only if you need them (see step 4's data stack and the optional section below).
 
 ## Host dependencies: required vs optional
 
@@ -172,6 +183,59 @@ ai-dev installed and leaves your story notes untouched.
 6. **Secrets are never read by agents.** Class A (infrastructure credentials) is never opened; class B (test users) only for
    development requests; class C (metadata) is free.
 7. **Write for a reader with no context.** Every artifact explains its players, concepts and workflow, with diagrams.
+
+## Architecture at a glance
+
+ai-dev is **one folder per machine** reached from every repository through a single symlink. It provides three AI agents (planner, implementer, verifier), guard hooks, shared Docker containers and per-project story notes — without adding tracked files to any repository.
+
+```mermaid
+flowchart LR
+  DEV[["Developer<br/>editor + AI agents"]]
+  subgraph REPO["Any repository<br/>(one per project)"]
+    LINK[["ai-dev symlink<br/>kit links<br/>compose override"]]
+    APP[["application container<br/>(compose-app profile only)"]]
+  end
+  subgraph TK["ai-dev folder<br/>(one per machine)"]
+    CORE[["dev-tools/core<br/>install, run, guards, report"]]
+    KIT[["agent-kit<br/>skills, agents, instructions"]]
+    CFG[["config<br/>ai-dev.env, guards.conf"]]
+    NOTES[["projects-dev-notes/<project><br/>story notes + local-dev state"]]
+  end
+  subgraph STACKS["Shared containers<br/>(start once per machine)"]
+    DATA[["aidev-postgres<br/>:25432 (+ pgvector)"]]
+    VEC[["aidev-vector<br/>Qdrant :26333 + MCP"]]
+  end
+  NET((("Docker network<br/>aidev-net")))
+  OLL["Ollama on host<br/>:11434"]
+
+  DEV --> CORE
+  DEV --> KIT
+  CORE --> LINK
+  CORE --> NOTES
+  CFG --> CORE
+  APP --- NET
+  DATA --- NET
+  VEC --- NET
+  VEC --> OLL
+  DEV -. "MCP over docker exec" .-> VEC
+```
+
+**Three ideas hold it together:**
+
+1. **One copy of the tooling**, reached from every repository through one symlink.
+2. **One private Docker network** (`aidev-net`) so wired applications and shared stacks reach each other by name.
+3. **Everything runs in Docker**, and the rules are enforced by hooks (guards G1–G9), not by text.
+
+### Where to read the full architecture
+
+The detailed architecture lives in **[docs/architecture.md](docs/architecture.md)**. It covers:
+
+- [**The system on one page**](docs/architecture.md#2-the-system-on-one-page) — players, concepts and the full Mermaid diagrams for the network, database flow, story lifecycle, guards and the installer CLI.
+- [**How a repository gets wired**](docs/architecture.md#8-how-a-repository-gets-wired) — `ai-dev init` renders tool-native config, `install.sh` wires ports, override and `dgit.sh`.
+- [**Running an application**](docs/architecture.md#9-running-an-application-network-database-ports) — `aidev-net`, the compose override, per-project databases and the port registry.
+- [**The vector stack and MCP**](docs/architecture.md#10-the-vector-stack-and-mcp) — Qdrant, Ollama, embeddings and the three MCP servers.
+- [**The agent layer**](docs/architecture.md#11-the-agent-layer-kit-guards-planner-limit-story-lifecycle) — agents, guards G1–G9, the planner hard limit, reports and the workbench.
+- [**Live evidence**](docs/architecture.md#12-live-evidence-real-guard-decisions) — real guard decisions produced by running the hooks.
 
 ## AI Fluency 4D Framework Compliance
 
