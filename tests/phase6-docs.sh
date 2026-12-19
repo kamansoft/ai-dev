@@ -4,8 +4,9 @@
 # 1. every file path that README.md and docs/*.md mention exists;
 # 2. the five commands of README.md ("Wire a repository in 5 commands") are extracted from between their markers and executed exactly
 #    as written, in a sandbox (only the placeholders /path/to/ai-dev and ~/projects are replaced), and the last one answers;
-# 3. the claims the adoption guide makes about the result hold (nothing tracked changed, the listed items exist and are excluded);
-# 4. the guide's "Remove ai-dev from a repository" steps are executed, leave nothing behind, and the repository can be wired again.
+# 3. the claims the adoption guide makes about the result hold (the rendered configuration is there and is not excluded, the machine
+#    state is excluded, the CLI reports no drift);
+# 4. the guide's "Remove ai-dev from a repository" step is executed, leaves nothing behind, and the repository can be wired again.
 # Everything runs under tmp/phase6-sandbox with throwaway names (prefix spk6p); no Docker resource outside that prefix is touched.
 set -uo pipefail
 HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -61,27 +62,36 @@ out="$(HOME="$HOME_FAKE" bash -e "$script" 2>&1)"; rc=$?
 has "the last command answers with the database of the project and a vector (it reached aidev-postgres by name)" '"database": ?"python_api".*"vector": ?"\[1,2,3\]"' "$(tail -n 3 <<<"$out" | tr -d '\n')"
 
 echo "== what the guide says happened"
-expect "ai-dev is a link to the toolkit" test -L "$REPO/ai-dev"
-[[ -z "$(git -C "$REPO" status --porcelain)" ]] && t_ok "git status is empty: nothing tracked changed" || t_bad "git status: $(git -C "$REPO" status --porcelain | head -3)"
-for item in ai-dev dgit.sh docker-compose.override.yaml; do git -C "$REPO" check-ignore -q "$item" && t_ok "$item is excluded" || t_bad "$item is not excluded"; done
-for item in .github/skills/aidev-story-workflow .github/agents/aidev-planner.agent.md .github/instructions/aidev-python.instructions.md .github/hooks/aidev-guards.json; do
-  [[ -L "$REPO/$item" ]] && git -C "$REPO" check-ignore -q "$item" && t_ok "$item is a link and excluded" || t_bad "$item missing or not excluded"; done
+expect "ai-dev is a real folder, not a link to the toolkit" test -d "$REPO/ai-dev"
+refute "ai-dev is not a symlink" test -L "$REPO/ai-dev"
+for item in .github/agents/aidev-planner.agent.md .github/skills/aidev-story-workflow/SKILL.md .github/instructions/aidev-python.instructions.md .github/hooks/aidev-guards.json .mcp.json AGENTS.md; do
+  [[ -f "$REPO/$item" ]] && t_ok "$item was rendered" || t_bad "$item is missing"
+  git -C "$REPO" check-ignore -q "$item" && t_bad "$item is excluded (the guide says it is committed)" || t_ok "$item is not excluded"
+done
+for item in ai-dev/backups/ ai-dev/local-dev/ ai-dev/config/ai-dev.local.env; do
+  git -C "$REPO" check-ignore -q "$item" && t_ok "$item is excluded (machine state)" || t_bad "$item is not excluded"
+done
+expect "the lock file is there" test -f "$REPO/ai-dev/install.lock.json"
+expect "the runtime descriptor records the toolkit" bash -c "grep -q '^toolkit=' '$REPO/ai-dev/VERSION'"
 expect "the notes folder exists outside the repository" test -f "$TK/projects-dev-notes/python-api/local-dev/project.env"
+expect "ai-dev verify reports no drift" bash -c "cd '$REPO' && '$TK/dev-tools/core/bin/ai-dev' verify"
 expect "install.sh --check exits 0" bash -c "cd '$REPO' && '$TK/dev-tools/core/bin/install.sh' --check"
 has "run.sh status shows the container with its host port and alias" "alias python-api" "$(cd "$REPO" && bash ./ai-dev/dev-tools/core/bin/run.sh status 2>&1)"
-refute "the guide's blocked command: docker compose config is denied by the guard" bash -c "[[ \$(printf '%s' '{\"tool_name\":\"run_in_terminal\",\"tool_input\":{\"command\":\"docker compose config\"},\"cwd\":\"$REPO\"}' | python3 '$REPO/ai-dev/dev-tools/core/hooks/aidev-guards.py' | jq -r .hookSpecificOutput.permissionDecision) != deny ]]"
+refute "the guide's blocked command: docker compose config is denied by the guard" bash -c "[[ \$(printf '%s' '{\"toolName\":\"run_in_terminal\",\"toolArgs\":{\"command\":\"docker compose config\"},\"cwd\":\"$REPO\"}' | python3 '$REPO/ai-dev/hooks/aidev-guards.py' --dialect copilot | jq -r .permissionDecision) != deny ]]"
 
-echo "== the guide's steps to remove ai-dev"
-(cd "$REPO" && docker compose down >/dev/null 2>&1; rm -f ai-dev dgit.sh docker-compose.override.yaml docker-compose.override.ub.yaml .github/*/aidev-*
- sed -i '/^# >>> ai-dev managed/,/^# <<< ai-dev managed/d' .git/info/exclude; rmdir .github/* .github 2>/dev/null)
-left="$(find "$REPO" -path "$REPO/.git" -prune -o \( -type l -o -name 'dgit.sh' -o -name 'docker-compose.override.yaml' \) -print | head -3)"
-[[ -z "$left" ]] && t_ok "no link, dgit.sh or override is left in the repository" || t_bad "left behind: $left"
-! grep -q 'ai-dev managed' "$REPO/.git/info/exclude" && t_ok "the managed block is gone from .git/info/exclude" || t_bad "block still there"
-[[ -z "$(git -C "$REPO" status --porcelain)" ]] && t_ok "git status is still empty" || t_bad "git status after removal: $(git -C "$REPO" status --porcelain | head -3)"
+echo "== the guide's step to remove ai-dev"
+(cd "$REPO" && docker compose down >/dev/null 2>&1; "$TK/dev-tools/core/bin/ai-dev" uninstall --yes >/dev/null 2>&1)
+left="$(find "$REPO" -path "$REPO/.git" -prune -o \( -name 'aidev-*' -o -name '.mcp.json' \) -print | head -3)"
+[[ -z "$left" ]] && t_ok "no rendered artifact is left in the repository" || t_bad "left behind: $left"
+[[ ! -e "$REPO/dgit.sh" ]] && t_ok "the dangling dgit.sh link is gone" || t_bad "dgit.sh is still there"
+[[ -f "$REPO/docker-compose.override.yaml" ]] && t_ok "the compose override is kept (it may hold project extras)" || t_bad "the compose override was removed"
+! grep -q 'ai-dev:backups' "$REPO/.gitignore" && t_ok "the managed block is gone from .gitignore" || t_bad "block still there"
+rm -f "$REPO/docker-compose.override.yaml" "$REPO/docker-compose.override.ub.yaml"
+[[ -z "$(git -C "$REPO" status --porcelain)" ]] && t_ok "git status is empty after the harness wiring is removed too" || t_bad "git status after removal: $(git -C "$REPO" status --porcelain | head -3)"
 expect "the project's notes were kept (the toolkit never deletes stories)" test -d "$TK/projects-dev-notes/python-api"
-(cd "$REPO" && HOME="$HOME_FAKE" bash "$TK/dev-tools/core/bin/install.sh" >/dev/null 2>&1)
-expect "the repository can be wired again and --check is clean" bash -c "cd '$REPO' && '$TK/dev-tools/core/bin/install.sh' --check"
-[[ -z "$(git -C "$REPO" status --porcelain)" ]] && t_ok "and git status is empty again" || t_bad "git status after re-wiring"
+(cd "$REPO" && "$TK/dev-tools/core/bin/ai-dev" init --yes --tools copilot >/dev/null 2>&1 && "$TK/dev-tools/core/bin/install.sh" >/dev/null 2>&1)
+expect "the repository can be wired again" bash -c "cd '$REPO' && '$TK/dev-tools/core/bin/ai-dev' verify"
+expect "and install.sh --check is clean" bash -c "cd '$REPO' && '$TK/dev-tools/core/bin/install.sh' --check"
 
 echo "== result"
 echo "$PASS passed, $FAIL failed"

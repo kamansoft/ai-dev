@@ -6,8 +6,18 @@
 # projects use on the shared network. install.sh appends one row per wired project and never changes an existing row.
 set -euo pipefail
 
-PORTS_FILE="$AIDEV_HOME/registry/ports.tsv"
-PORTS_EXAMPLE="$AIDEV_HOME/registry/ports.tsv.example"
+# The registry is machine state: it stays in the toolkit that produced the runtime copy. A copy without
+# its toolkit keeps its own registry in local-dev, and AIDEV_PORTS_FILE overrides both.
+if [[ -n "${AIDEV_PORTS_FILE:-}" ]]; then
+  PORTS_FILE="$AIDEV_PORTS_FILE"
+elif [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then
+  PORTS_FILE="$AIDEV_TOOLKIT_HOME/registry/ports.tsv"
+elif [[ "${AIDEV_RUNTIME_COPY:-false}" == true ]]; then
+  PORTS_FILE="$AIDEV_HOME/local-dev/ports.tsv"
+else
+  PORTS_FILE="$AIDEV_HOME/registry/ports.tsv"
+fi
+PORTS_EXAMPLE="$(dirname "$PORTS_FILE")/ports.tsv.example"
 
 ports_row() { [[ -f "$PORTS_FILE" ]] && awk -F'\t' -v p="$1" '!/^[[:space:]]*#/ && $1==p {print; exit}' "$PORTS_FILE" || true; }
 

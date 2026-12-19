@@ -27,7 +27,7 @@ services:
     # <<< ai-dev managed: app <<<
     # >>> ai-dev managed: database >>>
     env_file:
-      - ./ai-dev/projects-dev-notes/{{PROJECT_NAME}}/local-dev/env/database.env
+      - {{STATE_DIR}}/env/database.env
     environment:
       PGHOST: {{PREFIX}}-postgres
       PGPORT: "5432"

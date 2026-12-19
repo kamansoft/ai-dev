@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "aidev-aperio": {
+      "args": [
+        "aperio"
+      ],
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh"
+    },
+    "aidev-better-qdrant": {
+      "args": [
+        "better-qdrant"
+      ],
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh"
+    },
+    "aidev-qdrant": {
+      "args": [
+        "qdrant"
+      ],
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh"
+    }
+  }
+}

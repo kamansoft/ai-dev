@@ -12,7 +12,13 @@ source "$CORE_LIB/network.sh"
 export AIDEV_PREFIX AIDEV_NETWORK AIDEV_SUBNET AIDEV_POSTGRES_IMAGE AIDEV_POSTGRES_PORT AIDEV_REDIS_PORT AIDEV_DYNAMODB_PORT
 DATA_PROJECT="${AIDEV_PREFIX}-data"
 PG_CONTAINER="${AIDEV_PREFIX}-postgres"
+# The data stack's password file is machine state: a project runtime copy reads and writes the toolkit's
+# copy when the toolkit is still on this machine, so every project shares one database password.
 DATA_ENV="$DATA_DIR/env/data.env"
+if [[ -n "${AIDEV_TOOLKIT_HOME:-}" && -f "$AIDEV_TOOLKIT_HOME/dev-tools/data/env/data.env" ]]; then
+  DATA_ENV="$AIDEV_TOOLKIT_HOME/dev-tools/data/env/data.env"
+fi
+export AIDEV_DATA_ENV="$DATA_ENV"
 
 die() { echo "[data] ERROR: $*" >&2; exit 1; }
 info() { echo "[data] $*" >&2; }

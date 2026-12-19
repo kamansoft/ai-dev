@@ -1,0 +1,17 @@
+{
+  "aidev-guards": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 ai-dev/hooks/aidev-guards.py --dialect antigravity",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": ".*"
+      }
+    ],
+    "enabled": true
+  }
+}

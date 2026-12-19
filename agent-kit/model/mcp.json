@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "servers": [
+    {
+      "name": "aidev-qdrant",
+      "server": "qdrant",
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+      "args": [
+        "qdrant"
+      ],
+      "tools": [
+        "*"
+      ]
+    },
+    {
+      "name": "aidev-better-qdrant",
+      "server": "better-qdrant",
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+      "args": [
+        "better-qdrant"
+      ],
+      "tools": [
+        "*"
+      ]
+    },
+    {
+      "name": "aidev-aperio",
+      "server": "aperio",
+      "command": "ai-dev/dev-tools/vector/bin/mcp-launch.sh",
+      "args": [
+        "aperio"
+      ],
+      "tools": [
+        "remember",
+        "propose_memory",
+        "recall",
+        "update_memory",
+        "forget",
+        "self_remember",
+        "self_recall",
+        "self_update",
+        "self_forget",
+        "wiki_write",
+        "wiki_search",
+        "wiki_list",
+        "wiki_get",
+        "propose_wiki",
+        "read_file",
+        "grep_files",
+        "write_file",
+        "append_file",
+        "edit_file"
+      ]
+    }
+  ]
+}

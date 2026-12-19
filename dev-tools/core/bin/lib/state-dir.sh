@@ -18,6 +18,7 @@ render_template() {
   mkdir -p "$(dirname "$dest")"
   sed -e "s|{{PROJECT_NAME}}|${_SD_PROJECT_NAME:-}|g" \
       -e "s|{{REPO_PATH}}|${_SD_REPO_ROOT:-}|g" \
+      -e "s|{{STATE_DIR}}|${_SD_STATE_DIR:-}|g" \
       -e "s|{{APP_SERVICE}}|${AIDEV_APP_SERVICE:-app}|g" \
       -e "s|{{APP_PORT}}|${AIDEV_APP_PORT:-3000}|g" \
       -e "s|{{APP_HEALTH_PORT}}|${AIDEV_APP_HEALTH_PORT:-${AIDEV_APP_PORT:-3000}}|g" \

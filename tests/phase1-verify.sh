@@ -105,7 +105,9 @@ for k in AIDEV_PROFILE=compose-app AIDEV_LANGUAGE=nestjs-typescript AIDEV_DEFAUL
   expect "project.env has $k" grep -qx "$k" "$pe"
 done
 expect "git status is clean after install" clean "$A"
-expect "exclude block lists 7 patterns" bash -c "[[ \$(sed -n '/^# >>> ai-dev managed/,/^# <<< ai-dev managed/p' '$A/.git/info/exclude' | grep -vc '^#') -eq 7 ]]"
+blk_expr="sed -n '/^# >>> ai-dev managed/,/^# <<< ai-dev managed/p' '$A/.git/info/exclude' | grep -v '^#'"
+expect "exclude block lists the runtime, the kit links and the ub-mode patterns" bash -c "[[ \$(($blk_expr) | wc -l) -eq 12 ]]"
+expect "the block holds every kit path of the fixture" bash -c "[[ \$(($blk_expr) | grep -c '^\.github/') -eq 4 ]]"
 expect "kit: * and profile rows linked, language row not" bash -c "test -L '$A/.github/skills/fx-skill' && test -L '$A/.github/skills/fx-node' && test -L '$A/.github/agents/fx.agent.md' && ! test -e '$A/.github/skills/fx-py'"
 expect "a kit link resolves through the repository's ai-dev link" test -f "$A/.github/skills/fx-skill/SKILL.md"
 cfg="$(cd "$A" && docker compose config 2>&1)"

@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "toolkit_version": {
+    "source": "VERSION"
+  },
+  "profiles": [
+    "compose-app",
+    "terraform",
+    "library",
+    "node",
+    "python",
+    "php",
+    "plain"
+  ],
+  "languages": [
+    "nestjs-typescript",
+    "typescript",
+    "python",
+    "php",
+    "none"
+  ],
+  "filter_semantics": {
+    "separator": ",",
+    "match": "any",
+    "tokens": [
+      "profile",
+      "lang:<language>",
+      "*"
+    ]
+  },
+  "items": [
+    {
+      "kind": "skill",
+      "id": "aidev-story-workflow",
+      "source": "skills/aidev-story-workflow",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-document-writer",
+      "source": "skills/aidev-document-writer",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-git-workflow",
+      "source": "skills/aidev-git-workflow",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-vector-stack",
+      "source": "skills/aidev-vector-stack",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-local-env",
+      "source": "skills/aidev-local-env",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-coding-standards",
+      "source": "skills/aidev-coding-standards",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-acceptance-evidence",
+      "source": "skills/aidev-acceptance-evidence",
+      "filters": [
+        "compose-app",
+        "node",
+        "python",
+        "php"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-ub-mode",
+      "source": "skills/aidev-ub-mode",
+      "filters": [
+        "lang:nestjs-typescript",
+        "lang:typescript",
+        "lang:python",
+        "lang:php"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-quality-gates",
+      "source": "skills/aidev-quality-gates",
+      "filters": [
+        "lang:nestjs-typescript",
+        "lang:typescript",
+        "lang:python"
+      ]
+    },
+    {
+      "kind": "skill",
+      "id": "aidev-architecture-diagrams",
+      "source": "skills/aidev-architecture-diagrams",
+      "filters": [
+        "lang:nestjs-typescript",
+        "lang:typescript",
+        "lang:python"
+      ]
+    },
+    {
+      "kind": "instruction",
+      "id": "aidev-ub-mode",
+      "source": "instructions/aidev-ub-mode.instructions.md",
+      "filters": [
+        "lang:nestjs-typescript",
+        "lang:typescript",
+        "lang:python"
+      ]
+    },
+    {
+      "kind": "instruction",
+      "id": "aidev-golden-rules",
+      "source": "instructions/aidev-golden-rules.instructions.md",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "instruction",
+      "id": "aidev-nestjs-typescript",
+      "source": "instructions/aidev-nestjs-typescript.instructions.md",
+      "filters": [
+        "lang:nestjs-typescript",
+        "lang:typescript"
+      ]
+    },
+    {
+      "kind": "instruction",
+      "id": "aidev-python",
+      "source": "instructions/aidev-python.instructions.md",
+      "filters": [
+        "lang:python"
+      ]
+    },
+    {
+      "kind": "instruction",
+      "id": "aidev-php",
+      "source": "instructions/aidev-php.instructions.md",
+      "filters": [
+        "lang:php"
+      ]
+    },
+    {
+      "kind": "agent",
+      "id": "aidev-planner",
+      "source": "agents/aidev-planner.agent.md",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "agent",
+      "id": "aidev-implementer",
+      "source": "agents/aidev-implementer.agent.md",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "agent",
+      "id": "aidev-verifier",
+      "source": "agents/aidev-verifier.agent.md",
+      "filters": [
+        "*"
+      ]
+    },
+    {
+      "kind": "hook",
+      "id": "aidev-guards",
+      "source": "hooks/aidev-guards.json",
+      "filters": [
+        "*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "components": {
+    "core": {
+      "always": true,
+      "files": [
+        { "source": "dev-tools/core/bin/run.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/probe.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/dgit.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/env-view.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/validate-notes-structure.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/lib/config.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/lib/project-root.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/lib/state-dir.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/lib/profile.sh", "mode": "0755" },
+        { "source": "dev-tools/core/bin/lib/network.sh", "mode": "0755" },
+        { "source": "dev-tools/core/hooks/approve.sh", "mode": "0755" },
+        { "source": "dev-tools/core/probe/Dockerfile", "mode": "0644" },
+        { "source": "dev-tools/core/report/README.md", "mode": "0644" },
+        { "source": "dev-tools/core/report/render-report.py", "mode": "0755" },
+        { "source": "dev-tools/core/report/run.sh", "mode": "0755" },
+        { "source": "dev-tools/core/report/example/spec.json", "mode": "0644" },
+        { "source": "dev-tools/core/report/example/cases.jsonl", "mode": "0644" }
+      ],
+      "trees": [
+        "dev-tools/core/templates"
+      ]
+    },
+    "ub-gates": {
+      "options": { "lang_ub_gates": "yes" },
+      "files": [
+        { "source": "dev-tools/workbench/README.md", "mode": "0644" },
+        { "source": "dev-tools/workbench/Dockerfile", "mode": "0644" },
+        { "source": "dev-tools/workbench/versions.env", "mode": "0644" },
+        { "source": "dev-tools/workbench/bin/ub.sh", "mode": "0755" },
+        { "source": "dev-tools/workbench/bin/wb-init", "mode": "0755" },
+        { "source": "dev-tools/workbench/bin/wb-init-uml", "mode": "0755" },
+        { "source": "dev-tools/workbench/lib/workbench-image.sh", "mode": "0755" },
+        { "source": "dev-tools/workbench/lib/ub-compose.sh", "mode": "0755" },
+        { "source": "dev-tools/workbench/lib/gate-report.py", "mode": "0755" },
+        { "source": "dev-tools/workbench/lib/ir2mermaid.py", "mode": "0755" },
+        { "source": "dev-tools/workbench/lib/strip-js-specifiers.py", "mode": "0755" }
+      ],
+      "trees": [
+        "dev-tools/workbench/templates"
+      ]
+    },
+    "data": {
+      "profiles": ["compose-app"],
+      "files": [
+        { "source": "dev-tools/data/bin/lib.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/up.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/down.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/status.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/seed.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/connect.sh", "mode": "0755" },
+        { "source": "dev-tools/data/bin/reset.sh", "mode": "0755" },
+        { "source": "dev-tools/data/docker-compose.data.yml", "mode": "0644" },
+        { "source": "dev-tools/data/env/.gitignore", "mode": "0644" },
+        { "source": "dev-tools/data/postgres-init/01-extensions.sh", "mode": "0755" }
+      ]
+    },
+    "mcp": {
+      "components": ["mcp"],
+      "files": [
+        { "source": "dev-tools/vector/bin/lib.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/up.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/down.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/status.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/reindex.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/reset.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/call.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/mcp-launch.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/mcp-register.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/bin/print-mcp-config.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/index-project", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/index-project.js", "mode": "0644" },
+        { "source": "dev-tools/vector/mcp/mcp-call", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/mcp-call.js", "mode": "0644" },
+        { "source": "dev-tools/vector/mcp/mcp-project.sh", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/mcp-qdrant", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/mcp-better-qdrant", "mode": "0755" },
+        { "source": "dev-tools/vector/mcp/mcp-aperio", "mode": "0755" },
+        { "source": "dev-tools/vector/docker-compose.vector.yml", "mode": "0644" },
+        { "source": "dev-tools/vector/Dockerfile.vector", "mode": "0644" },
+        { "source": "dev-tools/vector/vector-stack-entrypoint.sh", "mode": "0755" }
+      ]
+    }
+  },
+  "hooks": [
+    { "source": "dev-tools/core/hooks/aidev-guards.py", "mode": "0755" },
+    { "source": "dev-tools/core/hooks/aidev-planner-guard.py", "mode": "0755" },
+    { "source": "dev-tools/core/hooks/aidev_guard_io.py", "mode": "0755" }
+  ],
+  "config": [
+    { "source": "config/ai-dev.env", "mode": "0644" },
+    { "source": "config/guards.conf", "mode": "0644" },
+    { "source": "config/index-excludes.txt", "mode": "0644" }
+  ],
+  "project_owned": [
+    { "path": "ai-dev/config/guards.local.conf", "mode": "0644", "content": "" },
+    { "path": "ai-dev/config/ai-dev.local.env", "mode": "0644", "content": "" }
+  ],
+  "state": {
+    "env": "AIDEV_STATE_HOME",
+    "default": "ai-dev/local-dev",
+    "paths": ["ai-dev/local-dev", "ai-dev/backups"],
+    "git": "exclude"
+  },
+  "notes": {
+    "path": "ai-dev/projects-dev-notes/<project>",
+    "created_by": "installer",
+    "git": "keep"
+  },
+  "excluded": [
+    "dev-tools/data/env/data.env",
+    "dev-tools/vector/state",
+    "dev-tools/core/bin/install.sh",
+    "dev-tools/core/bin/lib/links.sh",
+    "dev-tools/core/bin/lib/ports.sh",
+    "dev-tools/core/bin/lib/exclude-block.sh",
+    "dev-tools/core/bin/lib/override-regions.sh",
+    "registry",
+    "projects-dev-notes"
+  ],
+  "machine_prerequisites": [
+    "docker",
+    "docker compose >= 2.24",
+    "aidev-workbench:local image",
+    "aidev-workbench-tools volume",
+    "host ollama with the embedding model"
+  ]
+}

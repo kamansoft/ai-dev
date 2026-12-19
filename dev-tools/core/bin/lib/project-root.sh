@@ -26,5 +26,16 @@ resolve_project_root() {
 # resolve_project_name <repo-root> — the folder name under projects-dev-notes/.
 resolve_project_name() { printf '%s\n' "${AIDEV_PROJECT:-$(basename "$1")}"; }
 
-# resolve_state_dir <repo-root> — per-project tool state, inside the toolkit.
-resolve_state_dir() { printf '%s\n' "$AIDEV_HOME/projects-dev-notes/$(resolve_project_name "$1")/local-dev"; }
+# resolve_state_dir_for_project <project-name> — the per-project state folder (knobs, logs, backups).
+# AIDEV_STATE_HOME wins when the developer points it somewhere; otherwise the toolkit that produced the
+# runtime copy hosts the state; a copy without its toolkit keeps the state in its own local-dev folder.
+resolve_state_dir_for_project() {
+  local project="$1"
+  if [[ -n "${AIDEV_STATE_HOME:-}" ]]; then printf '%s\n' "$AIDEV_STATE_HOME"; return 0; fi
+  if [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then printf '%s\n' "$AIDEV_TOOLKIT_HOME/projects-dev-notes/$project/local-dev"; return 0; fi
+  if [[ "${AIDEV_RUNTIME_COPY:-false}" == true ]]; then printf '%s\n' "$AIDEV_HOME/local-dev"; return 0; fi
+  printf '%s\n' "$AIDEV_HOME/projects-dev-notes/$project/local-dev"
+}
+
+# resolve_state_dir <repo-root> — per-project tool state.
+resolve_state_dir() { resolve_state_dir_for_project "$(resolve_project_name "$1")"; }

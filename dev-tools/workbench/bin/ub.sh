@@ -218,7 +218,10 @@ cmd_gate() {
     --src "$SRC" --title "Quality gates${story:+ - $story}" "${files[@]}" > "$report" || rc=$?
   cat "$report"
   if [[ -n "$story" ]]; then
-    local dir="$AIDEV_HOME/projects-dev-notes/$PROJECT/$story/logs"
+    local dir
+    if [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then dir="$AIDEV_TOOLKIT_HOME/projects-dev-notes/$PROJECT/$story/logs"
+    elif [[ "${AIDEV_RUNTIME_COPY:-false}" == true ]]; then dir="$AIDEV_HOME/local-dev/logs/$story"
+    else dir="$AIDEV_HOME/projects-dev-notes/$PROJECT/$story/logs"; fi
     mkdir -p "$dir"; local dest; dest="$dir/$(date +%Y-%m-%d-%H%M)-$story-quality.md"
     cp "$report" "$dest"; say "report: $dest"
   fi

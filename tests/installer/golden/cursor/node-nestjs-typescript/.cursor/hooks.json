@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python3 ai-dev/hooks/aidev-guards.py --dialect cursor",
+        "failClosed": true,
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "python3 ai-dev/hooks/aidev-guards.py --dialect cursor",
+        "failClosed": true,
+        "timeout": 15,
+        "type": "command"
+      }
+    ]
+  },
+  "version": 1
+}
