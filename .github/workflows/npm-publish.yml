@@ -1,0 +1,86 @@
+name: Validate and publish npm
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ github.workflow }}-${{ github.ref }}
+  queue: max
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  TEST_TMP: ${{ github.workspace }}/projects-dev-notes/ai-dev/ai-dev-101/tmp/ci-tests
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container:
+      image: node:24.23.0-bookworm-slim
+    timeout-minutes: 20
+    steps:
+      - name: Install container prerequisites
+        run: apt-get update && apt-get install -y --no-install-recommends git bash python3 ca-certificates
+      - name: Checkout reviewed source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install locked release tooling
+        run: |
+          mkdir -p "$TEST_TMP"
+          TMPDIR="$TEST_TMP" npm ci --prefix dev-tools/release --ignore-scripts --no-audit --no-fund
+      - name: Release policy and workflow tests
+        run: TMPDIR="$TEST_TMP" npm test --prefix dev-tools/release
+      - name: Match completed-release validation to its exact tag
+        run: node dev-tools/release/validate-version.cjs
+      - name: Package behaviour tests
+        run: TMPDIR="$TEST_TMP" node --test tests/npm-package.test.cjs
+      - name: Isolate tooling dependencies from installer fixtures
+        run: |
+          mkdir -p "$TEST_TMP"
+          mv dev-tools/release/node_modules "$TEST_TMP/release-node-modules"
+      - name: Source and packed installer regression tests
+        run: bash tests/phase8-installer.sh && bash tests/phase9-npm.sh
+
+  release:
+    if: github.repository == 'kamansoft/ai-dev' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [validate]
+    runs-on: ubuntu-latest
+    container:
+      image: node:24.23.0-bookworm-slim
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Install container prerequisites
+        run: apt-get update && apt-get install -y --no-install-recommends git bash python3 ca-certificates
+      - name: Checkout release revision and all tags
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install locked release tooling
+        run: |
+          mkdir -p "$TEST_TMP"
+          TMPDIR="$TEST_TMP" npm ci --prefix dev-tools/release --ignore-scripts --no-audit --no-fund
+      - name: Preflight, version and publish
+        run: TMPDIR="$TEST_TMP" npm run release --prefix dev-tools/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Retain verified package and recovery evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: npm-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: projects-dev-notes/ai-dev/ai-dev-101/tmp/ci-release/
+          if-no-files-found: warn
+          retention-days: 14
