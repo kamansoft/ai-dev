@@ -1,2 +1,6 @@
 # Build-time vendor snapshot — rebuilt by `npm run build`, never committed.
 vendor/
+# Generated from the repository root during build/prepack.
+README.md
+LICENSE
+*.tgz

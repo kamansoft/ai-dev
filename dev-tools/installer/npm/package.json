@@ -4,7 +4,16 @@
   "description": "ai-dev CLI — install project-scoped AI tooling configuration via npm (host machine global install).",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kamansoft/ai-dev.git"
+    "url": "git+https://github.com/kamansoft/ai-dev.git",
+    "directory": "dev-tools/installer/npm"
+  },
+  "homepage": "https://github.com/kamansoft/ai-dev#readme",
+  "bugs": {
+    "url": "https://github.com/kamansoft/ai-dev/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
   "engines": {
@@ -14,12 +23,15 @@
     "ai-dev": "bin/ai-dev.js"
   },
   "files": [
-    "bin/",
+    "bin/ai-dev.js",
     "vendor/",
+    "README.md",
+    "LICENSE",
     "postinstall.js"
   ],
   "scripts": {
     "build": "node scripts/prepare-vendor.js",
+    "prepack": "npm run build",
     "postinstall": "node postinstall.js"
   }
 }
