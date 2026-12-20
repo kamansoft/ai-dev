@@ -13,6 +13,7 @@ from typing import Any
 from . import strategies
 from .context import InstallContext
 from .detect import KNOWN_LANGUAGES, KNOWN_PROFILES
+from .distroot import resolve_toolkit_root
 from .executor import Change, ExecutionResult, Executor, JsoncRewriteRefused
 from .lock import InstallLock, LockError, LockStore, hash_bytes
 from .render.jsonc import parse_jsonc
@@ -163,7 +164,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _install(arguments: argparse.Namespace) -> int:
     project_root = Path.cwd().resolve()
-    toolkit_root = _toolkit_root()
+    toolkit_root = resolve_toolkit_root()
     old_lock = LockStore(project_root).load()
     command = arguments.command
     mode = "update" if command == "update" else "init"
@@ -198,7 +199,7 @@ def _install(arguments: argparse.Namespace) -> int:
 
 def _verify(arguments: argparse.Namespace) -> int:
     project_root = Path.cwd().resolve()
-    toolkit_root = _toolkit_root()
+    toolkit_root = resolve_toolkit_root()
     lock = LockStore(project_root).load()
     if lock is None:
         raise WizardError("verify requires an existing ai-dev/install.lock.json")
@@ -466,7 +467,7 @@ def _list_tools(arguments: argparse.Namespace) -> int:
 
 def _doctor(arguments: argparse.Namespace) -> int:
     project_root = Path.cwd().resolve()
-    toolkit_root = _toolkit_root()
+    toolkit_root = resolve_toolkit_root()
     version, commit = _toolkit_version(toolkit_root)
     runtime_path = project_root / "ai-dev"
     guard_root = toolkit_root / "dev-tools" / "core" / "hooks"
@@ -547,8 +548,10 @@ def _csv(value: str | None) -> tuple[str, ...] | None:
     return tuple(item.strip() for item in value.split(",") if item.strip())
 
 
-def _toolkit_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+def run() -> None:
+    """Zero-argument entry point used by the npm launcher and (later) a console-script."""
+
+    raise SystemExit(main())
 
 
 def _toolkit_version(toolkit_root: Path) -> tuple[str, str]:

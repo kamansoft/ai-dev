@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# ai-dev — dev-mode entry point. Runs the installer straight from this checkout
+# (no install required). Once installed via npm (or, later, pip), run the real
+# `ai-dev` command instead.
+set -euo pipefail
+
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+export PYTHONPATH="${SELF}/dev-tools/installer${PYTHONPATH:+:${PYTHONPATH}}"
+exec python3 -m aidev_installer "$@"
