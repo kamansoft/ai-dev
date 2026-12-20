@@ -4,8 +4,7 @@
 
 `ai-dev` gives every repository its own committed, tool-native AI configuration: three agents (planner, implementer, verifier), skills,
 guard hooks, MCP servers, and story notes — rendered into the configuration files each AI editor already reads (Copilot, Kilo Code,
-OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the code, so every teammate gets the same kit without
-installing anything globally.
+OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the code, so every teammate gets the same kit.
 
 ### What you get, in one glance
 
@@ -17,25 +16,44 @@ installing anything globally.
 | Host tooling runs package managers and tests on your machine | Everything runs in Docker |
 | Vector search, memory, MCP require separate setup | Optional add-on — works standalone without it |
 
-### Install in 5 commands
+### Install from npm
 
-Wire a sample project that ships with the toolkit. Replace `/path/to/ai-dev` with the folder you cloned this into; for your own project, skip step 1 and `cd` into your repository instead.
+Get `@kamansoft/ai-dev` once (per machine), then run `ai-dev init` inside any repository you want to wire. Each project gets its own independent copy of the toolkit under `ai-dev/`.
+
+```bash
+# 1. Install the CLI globally (one time per machine)
+npm install -g @kamansoft/ai-dev
+
+# 2. In your own repository, wire the toolkit configuration
+cd ~/projects/your-repo
+ai-dev init --yes --tools copilot,kilo,claude
+
+# 3. Wire the runtime (ports, compose override, dgit.sh)
+./ai-dev/dev-tools/core/bin/install.sh
+
+# 4. Start the shared data stack and build the application
+ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
+```
+
+**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+) and, for step 4, Docker.
+
+### Install from checkout (toolkit contributors)
+
+If you are modifying the toolkit itself, or need a particular development revision, clone this repository and use the local entry point instead:
 
 | # | Command | What it does |
 |---|---------|--------------|
-| 1 | `cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"` | Copies the sample out of the toolkit and makes its first commit |
-| 2 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Runs the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json` |
-| 3 | `/path/to/ai-dev/dev-tools/core/bin/install.sh` | Wires the runtime: picks profile/language, allocates host ports, writes the compose override and `dgit.sh` |
-| 4 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
-| 5 | `curl -s "http://127.0.0.1:$(awk -F'\t' '$1=="python-api" {print $3}' /path/to/ai-dev/registry/ports.tsv)/db"` | Calls the application; the answer is its database name and a pgvector value, proving it reached `aidev-postgres` by name |
-
-Copy-paste all five at once:
+| 1 | `git clone <this-repo> ~/projects/ai-dev && cd ~/projects/ai-dev` | Clone the toolkit |
+| 2 | `cp -r examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"` | Copy the sample out and commit it |
+| 3 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Run the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json` |
+| 4 | `/path/to/ai-dev/dev-tools/core/bin/install.sh` | Wires the runtime: picks profile/language, allocates host ports, writes the compose override and `dgit.sh` |
+| 5 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
 
 ```bash
-# 1. Copy the sample and commit it
+# 1. Clone the toolkit and copy the sample
 cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"
 
-# 2. Install the toolkit configuration
+# 2. Install the toolkit configuration (checkout path)
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
 
 # 3. Wire the runtime
@@ -121,7 +139,7 @@ ollama pull nomic-embed-text:v1.5
 
 ## The `ai-dev` command
 
-Entry point: `dev-tools/core/bin/ai-dev` (a bash shim that runs `python3 -m aidev_installer`). Run it from inside the repository you want to wire.
+Entry point: `ai-dev` (installed globally from npm), or `dev-tools/core/bin/ai-dev` (the bash shim when running from a checkout). Run it from inside the repository you want to wire.
 
 ```text
 ai-dev <command> [options]
@@ -144,6 +162,8 @@ Options (apply to every command that takes them):
 | `--profile X` | force the project profile (compose-app, terraform, library, node, python, php, plain) |
 | `--language Y` | force the language (nestjs-typescript, typescript, python, php, none) |
 | `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is to commit them |
+| `--track-notes {yes,no}` | mark/unmark the story-notes folder for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
+| `--track-ai-dev {yes,no}` | mark/unmark the rest of `ai-dev/` for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
 | `--yes` | accept confirmations; run non-interactively |
 | `--dry-run` | show changes without writing |
 | `--json` | emit machine-readable JSON |
@@ -157,8 +177,8 @@ Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
 
 ```bash
 cd ~/projects/your-repo
-/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot,kilo,claude
-/path/to/ai-dev/dev-tools/core/bin/install.sh
+ai-dev init --yes --tools copilot,kilo,claude
+./ai-dev/dev-tools/core/bin/install.sh
 ```
 
 `ai-dev init` asks (or takes `--yes`) which tools to install. The wizard prints what it detected: the **profile** (what kind of
@@ -293,5 +313,6 @@ its own copy of the runtime under `ai-dev/`; that copy records the toolkit that 
 | `tests/phase6-docs.sh` | the five commands above, run exactly as written | Docker |
 | `tests/phase7-quality.sh` | the workbench and the ub-mode tools (crapper, dryer, mutator, uml-viewer) on the NestJS and Python samples, inside their own images | Docker |
 | `tests/phase8-installer.sh` | the `ai-dev` CLI: init, update, verify, uninstall, plan, list-tools, doctor | Docker |
+| `tests/phase9-npm.sh` | the npm package: launcher, vendor snapshot, init/verify/uninstall from a fresh install | npm, python3 |
 
 Every suite works on a copy under `tmp/` with throwaway names (prefix `spk*`) and removes what it created.

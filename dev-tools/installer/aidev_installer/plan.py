@@ -95,6 +95,8 @@ class PlanMetadata:
     profile: str = ""
     language: str = ""
     gitignore: Literal["no", "local", "shared"] = "no"
+    track_notes: bool = True
+    track_ai_dev: bool = True
     tools: tuple[str, ...] = ()
     components: tuple[str, ...] = ()
 
@@ -317,6 +319,8 @@ class Planner:
             profile=str(getattr(context, "profile", "")),
             language=str(getattr(context, "language", "")),
             gitignore=getattr(context, "gitignore", "no"),
+            track_notes=bool(getattr(context, "track_notes", True)),
+            track_ai_dev=bool(getattr(context, "track_ai_dev", True)),
             tools=_unique(tools),
             components=components,
         )

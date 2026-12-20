@@ -44,6 +44,8 @@ class WizardConfig:
     profile: str | None = None
     language: str | None = None
     gitignore: GitignoreMode | None = None
+    track_notes: bool | None = None
+    track_ai_dev: bool | None = None
     options: Mapping[str, str] = MappingProxyType({})
     yes: bool = False
     dry_run: bool = False
@@ -124,6 +126,8 @@ class _Selection:
     profile: str
     language: str
     gitignore: GitignoreMode
+    track_notes: bool
+    track_ai_dev: bool
     plan: InstallPlan
     context: InstallContext
 
@@ -294,6 +298,7 @@ def _resolve_selection(
     components = _select_components(selected, config, old_lock, input_fn, output_fn)
     options = _collect_options(selected, config, input_fn, output_fn)
     gitignore = _select_gitignore(config, old_lock, input_fn, output_fn)
+    track_notes, track_ai_dev = _select_tracking(config, old_lock, input_fn, output_fn)
     plan, context = build_install_plan(
         config,
         selected,
@@ -303,6 +308,8 @@ def _resolve_selection(
         language,
         gitignore,
         options,
+        track_notes=track_notes,
+        track_ai_dev=track_ai_dev,
     )
     return _Selection(
         selected=selected,
@@ -311,6 +318,8 @@ def _resolve_selection(
         profile=profile,
         language=language,
         gitignore=gitignore,
+        track_notes=track_notes,
+        track_ai_dev=track_ai_dev,
         plan=plan,
         context=context,
     )
@@ -405,6 +414,16 @@ def _apply_and_verify(
             selection.gitignore,
             _plan_paths(plan),
         )
+        notes_project = selection.context.options.get("project") or Path(
+            selection.context.project_root
+        ).name
+        apply_tracking_policy(
+            selection.context.project_root,
+            selection.track_notes,
+            selection.track_ai_dev,
+            f"ai-dev/projects-dev-notes/{notes_project}",
+            _plan_paths(plan),
+        )
         verification = executor.execute(
             plan,
             mode="check",
@@ -431,6 +450,8 @@ def build_install_plan(
     language: str,
     gitignore: GitignoreMode,
     options: Mapping[str, str],
+    track_notes: bool = True,
+    track_ai_dev: bool = True,
 ) -> tuple[InstallPlan, InstallContext]:
     """Build a complete strategy and runtime installation plan."""
 
@@ -449,6 +470,8 @@ def build_install_plan(
         components=frozenset(components),
         kit=kit,
         options=MappingProxyType(context_options),
+        track_notes=track_notes,
+        track_ai_dev=track_ai_dev,
     )
     context_options["lang_ub_gates"] = language_setting(base_context, "LANG_UB_GATES")
     context = InstallContext(
@@ -461,6 +484,8 @@ def build_install_plan(
         components=base_context.components,
         kit=base_context.kit,
         options=MappingProxyType(context_options),
+        track_notes=track_notes,
+        track_ai_dev=track_ai_dev,
     )
     recorders = [_RecordingStrategy(strategy) for strategy in strategies]
     planner = Planner()
@@ -475,6 +500,8 @@ def build_install_plan(
         profile=profile,
         language=language,
         gitignore=gitignore,
+        track_notes=track_notes,
+        track_ai_dev=track_ai_dev,
         tools=tool_ids,
         components=tuple(sorted(components)),
     )
@@ -524,6 +551,32 @@ def apply_gitignore_policy(
             _GITIGNORE_BEGIN,
             _GITIGNORE_END,
         )
+
+
+def apply_tracking_policy(
+    project_root: Path | str,
+    track_notes: bool,
+    track_ai_dev: bool,
+    notes_rel_path: str,
+    artifact_paths: Iterable[str],
+) -> None:
+    """Apply per-folder git tracking choices to .git/info/exclude only.
+
+    "Not tracked" always writes to the machine-local exclude file; .gitignore is
+    never touched by this function.
+    """
+
+    root = Path(project_root).resolve()
+    exclude_paths: list[str] = []
+    if not track_notes:
+        exclude_paths.append(notes_rel_path)
+    if not track_ai_dev:
+        exclude_paths.extend(path for path in artifact_paths if path and path != notes_rel_path)
+    exclude = root / ".git" / "info" / "exclude"
+    if exclude_paths:
+        _replace_managed_block(exclude, _GITIGNORE_BEGIN, _GITIGNORE_END, sorted(set(exclude_paths)))
+    else:
+        _remove_managed_block(exclude, _GITIGNORE_BEGIN, _GITIGNORE_END)
 
 
 def remove_backup_exclusion(project_root: Path | str) -> None:
@@ -849,6 +902,51 @@ def _collect_options(
                 answer = _choice_value(answer, option.choices)
             values[option.id] = answer
     return values
+
+
+def _ask_yes_no(
+    input_fn: InputFunction,
+    output_fn: OutputFunction,
+    prompt: str,
+    default: bool = True,
+) -> bool:
+    """Ask a yes/no question, defaulting to ``default`` on an empty answer."""
+
+    suffix = " [Y/n]:" if default else " [y/N]:"
+    answer = _ask(input_fn, output_fn, prompt + suffix).strip().lower()
+    if not answer:
+        return default
+    return answer in {"y", "yes"}
+
+
+def _select_tracking(
+    config: WizardConfig,
+    old_lock: InstallLock | None,
+    input_fn: InputFunction,
+    output_fn: OutputFunction,
+) -> tuple[bool, bool]:
+    """Resolve whether the notes folder and the ai-dev/ folder are git-tracked.
+
+    Both default to tracked (preserving today's behavior). An explicit flag wins;
+    on update, a stored lock value is reused when no flag is given. "Not tracked"
+    always resolves to .git/info/exclude, never .gitignore.
+    """
+
+    if config.gitignore is not None:
+        return True, True
+    if config.track_notes is not None:
+        track_notes = config.track_notes
+    elif old_lock is not None:
+        track_notes = old_lock.track_notes
+    else:
+        track_notes = True
+    if config.track_ai_dev is not None:
+        track_ai_dev = config.track_ai_dev
+    elif old_lock is not None:
+        track_ai_dev = old_lock.track_ai_dev
+    else:
+        track_ai_dev = True
+    return track_notes, track_ai_dev
 
 
 def _select_gitignore(

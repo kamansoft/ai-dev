@@ -1354,6 +1354,8 @@ class Executor:
             gitignore=_lock_value(metadata.gitignore, old_lock, "gitignore") or "no",
             tools=metadata.tools or (old_lock.tools if old_lock else ()),
             components=metadata.components or (old_lock.components if old_lock else ()),
+            track_notes=metadata.track_notes,
+            track_ai_dev=metadata.track_ai_dev,
             artifacts=tuple(entries),
         )
 

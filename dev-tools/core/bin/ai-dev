@@ -4,6 +4,16 @@
 # `ai-dev` command instead.
 set -euo pipefail
 
-SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+# Resolve the directory containing this script, following symlinks, so the
+# toolkit root is derived correctly regardless of how the shim is invoked.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
+# From dev-tools/core/bin/, three levels up is the toolkit checkout root.
+SELF="$(cd "$DIR/../../.." && pwd -P)"
 export PYTHONPATH="${SELF}/dev-tools/installer${PYTHONPATH:+:${PYTHONPATH}}"
 exec python3 -m aidev_installer "$@"

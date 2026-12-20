@@ -54,6 +54,8 @@ class InstallLock:
     tools: tuple[str, ...]
     components: tuple[str, ...]
     artifacts: tuple[LockEntry, ...]
+    track_notes: bool = True
+    track_ai_dev: bool = True
 
 
 class LockStore:
@@ -101,6 +103,8 @@ class LockStore:
             "profile": lock.profile,
             "language": lock.language,
             "gitignore": lock.gitignore,
+            "track_notes": lock.track_notes,
+            "track_ai_dev": lock.track_ai_dev,
             "tools": list(lock.tools),
             "components": list(lock.components),
             "artifacts": [entry.to_dict() for entry in lock.artifacts],
@@ -157,8 +161,15 @@ def lock_from_dict(data: Any) -> InstallLock:
         "components",
         "artifacts",
     }
-    if set(data) != expected:
-        raise LockError(f"installation lock fields must be exactly {sorted(expected)}")
+    optional = {"track_notes", "track_ai_dev"}
+    if not isinstance(data, dict):
+        raise LockError("installation lock must be a JSON object")
+    missing = expected - set(data)
+    if missing:
+        raise LockError(f"installation lock missing fields: {sorted(missing)}")
+    unknown = set(data) - expected - optional
+    if unknown:
+        raise LockError(f"installation lock has unknown fields: {sorted(unknown)}")
     if data["schema"] != 1:
         raise LockError(f"unsupported installation lock schema {data['schema']!r}")
     toolkit = data["toolkit"]
@@ -178,6 +189,8 @@ def lock_from_dict(data: Any) -> InstallLock:
         gitignore=gitignore,
         tools=_string_tuple(data["tools"], "tools"),
         components=_string_tuple(data["components"], "components"),
+        track_notes=_bool(data.get("track_notes", True), "track_notes"),
+        track_ai_dev=_bool(data.get("track_ai_dev", True), "track_ai_dev"),
         artifacts=tuple(_entry_from_dict(entry) for entry in artifacts),
     )
 
@@ -230,6 +243,12 @@ def _string_tuple(value: Any, name: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise LockError(f"{name} must be a list of strings")
     return tuple(value)
+
+
+def _bool(value: Any, name: str) -> bool:
+    if not isinstance(value, bool):
+        raise LockError(f"{name} must be a boolean")
+    return value
 
 
 def _thaw(value: Any) -> Any:
