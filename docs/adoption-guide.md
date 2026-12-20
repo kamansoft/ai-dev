@@ -96,19 +96,34 @@ ollama pull nomic-embed-text:v1.5
 
 ## 3. Wire a repository
 
-The full five-command quick start is in the [README](../README.md#wire-a-repository-in-5-commands). For your own project:
+The `ai-dev` CLI is installed once per machine from npm (`npm install -g @kamansoft/ai-dev`), or run from a checkout via
+`dev-tools/core/bin/ai-dev` (toolkit contributors only). For your own project:
 
 ```bash
+# 1. Install the CLI once (per machine)
+npm install -g @kamansoft/ai-dev
+
+# 2. In your own repository, wire the toolkit configuration
 cd ~/projects/your-repo
-/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot,kilo,claude
-/path/to/ai-dev/dev-tools/core/bin/install.sh          # runtime wiring: ports, knobs, compose override, dgit
-/path/to/ai-dev/dev-tools/data/bin/up.sh                # shared Postgres + pgvector (once per machine)
-/path/to/ai-dev/dev-tools/core/bin/run.sh up --build    # build and start the application
+ai-dev init --yes --tools copilot,kilo,claude
+
+# 3. Wire the runtime (ports, knobs, compose override, dgit)
+./ai-dev/dev-tools/core/bin/install.sh
+
+# 4. Start the shared Postgres + pgvector stack (once per machine)
+ai-dev/dev-tools/data/bin/up.sh
+
+# 5. Build and start the application
+./ai-dev/dev-tools/core/bin/run.sh up --build
 ```
+
+The full quick start with a sample project is in the [README](../README.md#install-from-npm). Toolkit contributors working from a checkout
+use `/path/to/ai-dev/dev-tools/core/bin/ai-dev init ...` instead.
 
 ### The `ai-dev` command
 
-Entry point: `dev-tools/core/bin/ai-dev` (a bash shim that runs `python3 -m aidev_installer`). Run it from inside the repository you want to wire.
+Entry point: `ai-dev` (installed globally from npm), or `dev-tools/core/bin/ai-dev` (the bash shim when running from a checkout). Run it
+from inside the repository you want to wire.
 
 ```text
 ai-dev <command> [options]
@@ -131,6 +146,8 @@ Options (apply to every command that takes them):
 | `--profile X` | force the project profile (compose-app, terraform, library, node, python, php, plain) |
 | `--language Y` | force the language (nestjs-typescript, typescript, python, php, none) |
 | `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is to commit them |
+| `--track-notes {yes,no}` | mark/unmark the story-notes folder for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
+| `--track-ai-dev {yes,no}` | mark/unmark the rest of `ai-dev/` for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
 | `--yes` | accept confirmations; run non-interactively |
 | `--dry-run` | show changes without writing |
 | `--json` | emit machine-readable JSON |

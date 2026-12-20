@@ -14,9 +14,9 @@ from ..render.template import render_template
 from . import shared
 from .base import Artifact, ToolStrategy, WizardOption
 
-TEMPLATE_ROOT = Path(__file__).resolve().parents[2] / "templates" / "copilot"
-AGENT_TEMPLATE = TEMPLATE_ROOT / "agents" / "agent.md.tmpl"
-HOOKS_TEMPLATE = TEMPLATE_ROOT / "hooks" / "aidev-guards.json.tmpl"
+TEMPLATE_ROOT = "dev-tools/installer/templates/copilot"
+AGENT_TEMPLATE = "agents/agent.md.tmpl"
+HOOKS_TEMPLATE = "hooks/aidev-guards.json.tmpl"
 SKILLS_ROOT = ".github/skills"
 INSTRUCTIONS_ROOT = ".github/instructions"
 ARGUMENT_HINTS = {
@@ -93,7 +93,7 @@ class CopilotStrategy(ToolStrategy):
             artifacts.append(shared.shared_rules_artifact(ctx, "copilot"))
             artifacts.extend(_instruction_artifacts(ctx))
         if shared.component_enabled(ctx, "hooks"):
-            artifacts.append(_hooks_artifact())
+            artifacts.append(_hooks_artifact(ctx))
         if shared.component_enabled(ctx, "mcp"):
             artifacts.append(_mcp_artifact(ctx))
             if ctx.options.get("copilot.legacy_vscode_mcp") == "yes":
@@ -119,7 +119,7 @@ class CopilotStrategy(ToolStrategy):
 def _agent_artifacts(ctx: InstallContext) -> list[FileArtifact]:
     """Return the three Copilot custom-agent files."""
 
-    template = _read_template(AGENT_TEMPLATE)
+    template = shared.template_text(ctx, TEMPLATE_ROOT, AGENT_TEMPLATE)
     artifacts: list[FileArtifact] = []
     for entry in ctx.kit.agents:
         agent_id = str(entry["id"])
@@ -221,10 +221,10 @@ def _instruction_artifacts(ctx: InstallContext) -> list[FileArtifact]:
     return shared.instruction_artifacts(ctx, "copilot", INSTRUCTIONS_ROOT)
 
 
-def _hooks_artifact() -> FileArtifact:
+def _hooks_artifact(ctx: InstallContext) -> FileArtifact:
     """Return the Copilot guard-hook configuration file."""
 
-    content = render_template(_read_template(HOOKS_TEMPLATE), {})
+    content = render_template(shared.template_text(ctx, TEMPLATE_ROOT, HOOKS_TEMPLATE), {})
     json.loads(content)
     return FileArtifact(
         path=".github/hooks/aidev-guards.json",
@@ -243,9 +243,3 @@ def _legacy_vscode_mcp_artifact(ctx: InstallContext) -> JsonKeysArtifact:
     """Return the optional legacy VS Code MCP keyed merge artifact."""
 
     return shared.mcp_artifact(ctx, "copilot", ".vscode/mcp.json", "/servers/")
-
-
-def _read_template(path: Path) -> str:
-    """Read one Copilot template."""
-
-    return path.read_text(encoding="utf-8")

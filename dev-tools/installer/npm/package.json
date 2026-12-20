@@ -1,0 +1,25 @@
+{
+  "name": "@kamansoft/ai-dev",
+  "version": "1.0.0",
+  "description": "ai-dev CLI — install project-scoped AI tooling configuration via npm (host machine global install).",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kamansoft/ai-dev.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "ai-dev": "bin/ai-dev.js"
+  },
+  "files": [
+    "bin/",
+    "vendor/",
+    "postinstall.js"
+  ],
+  "scripts": {
+    "build": "node scripts/prepare-vendor.js",
+    "postinstall": "node postinstall.js"
+  }
+}

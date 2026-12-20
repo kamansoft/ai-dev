@@ -187,6 +187,12 @@ All published ports bind to `127.0.0.1`, so nothing is exposed to the local netw
 | Vector data | volumes `aidev-qdrant-storage`, `aidev-aperio-data`, `aidev-aperio-cache` | collections, per-project memory |
 | Vector state | `dev-tools/vector/state/` (git-ignored) | remembered workspace roots, generated mount override, project registry |
 
+**Two different `projects-dev-notes/` folders.** The toolkit itself keeps its own story notes under
+`projects-dev-notes/ai-dev/<STORY-ID>/` (used when developing the ai-dev toolkit). Every repository wired by `ai-dev init` keeps its own story
+notes under `projects-dev-notes/<project>/`, where `<project>` is the repository folder name — **not** inside `ai-dev/`. (A wired project's own
+`ai-dev/` folder holds the runtime copy and `install.lock.json`, not story notes.) The two are never confused: the toolkit's notes are scoped to
+`ai-dev`, each wired project's notes are scoped to its own folder name.
+
 ---
 
 ## 5. Concepts
@@ -256,7 +262,7 @@ The full list of settings is in [section 15.1](#151-settings-of-configai-devenv)
 
 `install.sh` onboards a repository (or repairs it) so every other tool works. It is idempotent. `--check` is read-only and exits 1 on drift. `--refresh` also rewrites the managed regions of the override. `--profile` and `--language` force the detection.
 
-Before `install.sh`, the `ai-dev` CLI renders the tool-native configuration: `ai-dev init` runs the wizard, detects profile and language, lets the developer select tools and components, renders each tool's agents/skills/rules/hooks/MCP/commands into the repository, copies the `ai-dev/` runtime folder, and writes `ai-dev/install.lock.json`. `install.sh` then handles runtime wiring only: project.env knobs, host ports from the registry, the compose override, `dgit.sh`, and the state folder. When `ai-dev/install.lock.json` exists, `install.sh` skips the symlink and kit-link steps (those are now owned by the CLI) and refuses to replace a real `ai-dev/` folder.
+The CLI that runs before `install.sh` is `ai-dev` (installed from npm as `@kamansoft/ai-dev`, or run from a checkout via `dev-tools/core/bin/ai-dev`). `ai-dev init` runs the wizard, detects profile and language, lets the developer select tools and components, renders each tool's agents/skills/rules/hooks/MCP/commands into the repository, copies the `ai-dev/` runtime folder, and writes `ai-dev/install.lock.json`. `install.sh` then handles runtime wiring only: project.env knobs, host ports from the registry, the compose override, `dgit.sh`, and the state folder. When `ai-dev/install.lock.json` exists, `install.sh` skips the symlink and kit-link steps (those are now owned by the CLI) and refuses to replace a real `ai-dev/` folder.
 
 ### 8.2 Sequence
 
@@ -372,6 +378,21 @@ these blocks; `install.sh` reports them as `info: managed by ai-dev CLI` when `-
 | `AIDEV_APP_PORT`, `AIDEV_APP_HEALTH_PORT` | container ports: the first published port in the compose file, else the language default (3000, 8000 or 8080) |
 | `AIDEV_API_PORT`, `AIDEV_HEALTH_PORT`, `AIDEV_APP_ALIAS` | host ports and network alias from the registry |
 | `AIDEV_PGDATABASE` | database name derived from the project name (lower case, `_` for anything else, at most 60 characters) |
+
+### 8.8 Dev-mode checkout path (toolkit contributors)
+
+When you are modifying the toolkit itself, or need a particular development revision, clone this repository and use the local entry point
+instead of the npm package:
+
+```bash
+/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
+/path/to/ai-dev/dev-tools/core/bin/install.sh
+```
+
+The bash shim resolves the checkout root from its own location (`${BASH_SOURCE[0]}`), sets `PYTHONPATH` to point at the checkout's
+`dev-tools/installer/aidev_installer` package, and execs `python3 -m aidev_installer`. No npm install and no vendor snapshot are involved;
+every run uses the live checkout. After moving the toolkit, run `ai-dev update` in each wired repository to re-render from the current
+toolkit.
 
 ---
 

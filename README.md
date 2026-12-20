@@ -4,8 +4,7 @@
 
 `ai-dev` gives every repository its own committed, tool-native AI configuration: three agents (planner, implementer, verifier), skills,
 guard hooks, MCP servers, and story notes — rendered into the configuration files each AI editor already reads (Copilot, Kilo Code,
-OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the code, so every teammate gets the same kit without
-installing anything globally.
+OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the code, so every teammate gets the same kit.
 
 ### What you get, in one glance
 
@@ -17,27 +16,57 @@ installing anything globally.
 | Host tooling runs package managers and tests on your machine | Everything runs in Docker |
 | Vector search, memory, MCP require separate setup | Optional add-on — works standalone without it |
 
-### Install in 5 commands
+### Install from npm
 
-The commands below wire a sample project that ships with the toolkit. Replace `/path/to/ai-dev` with the folder you cloned this into;
-for your own project, skip the first line and `cd` into your repository instead.
+Get `@kamansoft/ai-dev` once (per machine), then run `ai-dev init` inside any repository you want to wire. Each project gets its own independent copy of the toolkit under `ai-dev/`.
 
-<!-- walkthrough:start -->
 ```bash
+# 1. Install the CLI globally (one time per machine)
+npm install -g @kamansoft/ai-dev
+
+# 2. In your own repository, wire the toolkit configuration
+cd ~/projects/your-repo
+ai-dev init --yes --tools copilot,kilo,claude
+
+# 3. Wire the runtime (ports, compose override, dgit.sh)
+./ai-dev/dev-tools/core/bin/install.sh
+
+# 4. Start the shared data stack and build the application
+ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
+```
+
+**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+) and, for step 4, Docker.
+
+### Install from checkout (toolkit contributors)
+
+If you are modifying the toolkit itself, or need a particular development revision, clone this repository and use the local entry point instead:
+
+| # | Command | What it does |
+|---|---------|--------------|
+| 1 | `git clone <this-repo> ~/projects/ai-dev && cd ~/projects/ai-dev` | Clone the toolkit |
+| 2 | `cp -r examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"` | Copy the sample out and commit it |
+| 3 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Run the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json` |
+| 4 | `/path/to/ai-dev/dev-tools/core/bin/install.sh` | Wires the runtime: picks profile/language, allocates host ports, writes the compose override and `dgit.sh` |
+| 5 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
+
+```bash
+# 1. Clone the toolkit and copy the sample
 cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"
+
+# 2. Install the toolkit configuration (checkout path)
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
+
+# 3. Wire the runtime
 /path/to/ai-dev/dev-tools/core/bin/install.sh
+
+# 4. Start the shared data stack and the application
 /path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
+
+# 5. Call the application
 curl -s "http://127.0.0.1:$(awk -F'\t' '$1=="python-api" {print $3}' /path/to/ai-dev/registry/ports.tsv)/db"
 ```
-<!-- walkthrough:end -->
 
-1. Copies the sample out of the toolkit and makes its first commit.
-2. **Installs** it: `ai-dev init` runs the wizard that renders Copilot configuration, copies the `ai-dev/` runtime, and writes
-   `ai-dev/install.lock.json`.
-3. **Wires** the runtime: `install.sh` picks the profile and language, chooses host ports, writes the compose override and `dgit.sh`.
-4. Starts the **shared Postgres + pgvector** (once per machine) and then the **application** on the shared network `aidev-net`.
-5. Calls it: the answer is its database name and a pgvector value, proving it reached `aidev-postgres` by name.
+**What just happened:** You went from a bare sample to a running application in one shot. Step 1 is the only one that touches your repo; steps 2–5 use the toolkit. The `ai-dev` CLI wizard works without Docker, Ollama, or the vector stack — those are add-ons you enable later only if you need them (see step 4's data stack and the optional section below).
 
 ## Host dependencies: required vs optional
 
@@ -110,7 +139,7 @@ ollama pull nomic-embed-text:v1.5
 
 ## The `ai-dev` command
 
-Entry point: `dev-tools/core/bin/ai-dev` (a bash shim that runs `python3 -m aidev_installer`). Run it from inside the repository you want to wire.
+Entry point: `ai-dev` (installed globally from npm), or `dev-tools/core/bin/ai-dev` (the bash shim when running from a checkout). Run it from inside the repository you want to wire.
 
 ```text
 ai-dev <command> [options]
@@ -133,6 +162,8 @@ Options (apply to every command that takes them):
 | `--profile X` | force the project profile (compose-app, terraform, library, node, python, php, plain) |
 | `--language Y` | force the language (nestjs-typescript, typescript, python, php, none) |
 | `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is to commit them |
+| `--track-notes {yes,no}` | mark/unmark the story-notes folder for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
+| `--track-ai-dev {yes,no}` | mark/unmark the rest of `ai-dev/` for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
 | `--yes` | accept confirmations; run non-interactively |
 | `--dry-run` | show changes without writing |
 | `--json` | emit machine-readable JSON |
@@ -146,8 +177,8 @@ Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
 
 ```bash
 cd ~/projects/your-repo
-/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot,kilo,claude
-/path/to/ai-dev/dev-tools/core/bin/install.sh
+ai-dev init --yes --tools copilot,kilo,claude
+./ai-dev/dev-tools/core/bin/install.sh
 ```
 
 `ai-dev init` asks (or takes `--yes`) which tools to install. The wizard prints what it detected: the **profile** (what kind of
@@ -172,6 +203,59 @@ ai-dev installed and leaves your story notes untouched.
 6. **Secrets are never read by agents.** Class A (infrastructure credentials) is never opened; class B (test users) only for
    development requests; class C (metadata) is free.
 7. **Write for a reader with no context.** Every artifact explains its players, concepts and workflow, with diagrams.
+
+## Architecture at a glance
+
+ai-dev is **one folder per machine** reached from every repository through a single symlink. It provides three AI agents (planner, implementer, verifier), guard hooks, shared Docker containers and per-project story notes — without adding tracked files to any repository.
+
+```mermaid
+flowchart LR
+  DEV[["Developer<br/>editor + AI agents"]]
+  subgraph REPO["Any repository<br/>(one per project)"]
+    LINK[["ai-dev symlink<br/>kit links<br/>compose override"]]
+    APP[["application container<br/>(compose-app profile only)"]]
+  end
+  subgraph TK["ai-dev folder<br/>(one per machine)"]
+    CORE[["dev-tools/core<br/>install, run, guards, report"]]
+    KIT[["agent-kit<br/>skills, agents, instructions"]]
+    CFG[["config<br/>ai-dev.env, guards.conf"]]
+    NOTES[["projects-dev-notes/<project><br/>story notes + local-dev state"]]
+  end
+  subgraph STACKS["Shared containers<br/>(start once per machine)"]
+    DATA[["aidev-postgres<br/>:25432 (+ pgvector)"]]
+    VEC[["aidev-vector<br/>Qdrant :26333 + MCP"]]
+  end
+  NET((("Docker network<br/>aidev-net")))
+  OLL["Ollama on host<br/>:11434"]
+
+  DEV --> CORE
+  DEV --> KIT
+  CORE --> LINK
+  CORE --> NOTES
+  CFG --> CORE
+  APP --- NET
+  DATA --- NET
+  VEC --- NET
+  VEC --> OLL
+  DEV -. "MCP over docker exec" .-> VEC
+```
+
+**Three ideas hold it together:**
+
+1. **One copy of the tooling**, reached from every repository through one symlink.
+2. **One private Docker network** (`aidev-net`) so wired applications and shared stacks reach each other by name.
+3. **Everything runs in Docker**, and the rules are enforced by hooks (guards G1–G9), not by text.
+
+### Where to read the full architecture
+
+The detailed architecture lives in **[docs/architecture.md](docs/architecture.md)**. It covers:
+
+- [**The system on one page**](docs/architecture.md#2-the-system-on-one-page) — players, concepts and the full Mermaid diagrams for the network, database flow, story lifecycle, guards and the installer CLI.
+- [**How a repository gets wired**](docs/architecture.md#8-how-a-repository-gets-wired) — `ai-dev init` renders tool-native config, `install.sh` wires ports, override and `dgit.sh`.
+- [**Running an application**](docs/architecture.md#9-running-an-application-network-database-ports) — `aidev-net`, the compose override, per-project databases and the port registry.
+- [**The vector stack and MCP**](docs/architecture.md#10-the-vector-stack-and-mcp) — Qdrant, Ollama, embeddings and the three MCP servers.
+- [**The agent layer**](docs/architecture.md#11-the-agent-layer-kit-guards-planner-limit-story-lifecycle) — agents, guards G1–G9, the planner hard limit, reports and the workbench.
+- [**Live evidence**](docs/architecture.md#12-live-evidence-real-guard-decisions) — real guard decisions produced by running the hooks.
 
 ## AI Fluency 4D Framework Compliance
 
@@ -229,5 +313,6 @@ its own copy of the runtime under `ai-dev/`; that copy records the toolkit that 
 | `tests/phase6-docs.sh` | the five commands above, run exactly as written | Docker |
 | `tests/phase7-quality.sh` | the workbench and the ub-mode tools (crapper, dryer, mutator, uml-viewer) on the NestJS and Python samples, inside their own images | Docker |
 | `tests/phase8-installer.sh` | the `ai-dev` CLI: init, update, verify, uninstall, plan, list-tools, doctor | Docker |
+| `tests/phase9-npm.sh` | the npm package: launcher, vendor snapshot, init/verify/uninstall from a fresh install | npm, python3 |
 
 Every suite works on a copy under `tmp/` with throwaway names (prefix `spk*`) and removes what it created.

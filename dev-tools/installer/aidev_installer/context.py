@@ -31,3 +31,5 @@ class InstallContext:
     components: frozenset[str]
     kit: KitModel
     options: Mapping[str, str]
+    track_notes: bool = True
+    track_ai_dev: bool = True

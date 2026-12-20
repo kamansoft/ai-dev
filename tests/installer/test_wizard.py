@@ -282,7 +282,7 @@ class WizardTest(unittest.TestCase):
         result = run_wizard(
             self.config(),
             strategies=self.strategies,
-            input_fn=ScriptedInput(["n", "plain", "none", "1,2", "", "yes", "1", "n"]),
+            input_fn=ScriptedInput(["n", "plain", "none", "1,2", "", "yes", "y", "y", "n"]),
             output_fn=output.append,
         )
 
@@ -296,7 +296,7 @@ class WizardTest(unittest.TestCase):
         result = run_wizard(
             self.config(),
             strategies=self.strategies,
-            input_fn=ScriptedInput(["n", "what", "huh", "1,2", "", "yes", "1", "n"]),
+            input_fn=ScriptedInput(["n", "what", "huh", "1,2", "", "yes", "y", "y", "n"]),
             output_fn=lambda message: None,
         )
 
@@ -313,7 +313,7 @@ class WizardTest(unittest.TestCase):
         result = run_wizard(
             self.config(),
             strategies=self.strategies,
-            input_fn=ScriptedInput(["1", "y", "1,2", "", "yes", "1", "n"]),
+            input_fn=ScriptedInput(["1", "y", "1,2", "", "yes", "y", "y", "n"]),
             output_fn=output.append,
         )
 
