@@ -33,6 +33,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Trust checked-out workspace for container Git
+        run: git config --global --add safe.directory "$(pwd -P)"
       - name: Install locked release tooling
         run: |
           mkdir -p "$TEST_TMP"
@@ -68,6 +70,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Trust checked-out workspace for container Git
+        run: git config --global --add safe.directory "$(pwd -P)"
       - name: Install locked release tooling
         run: |
           mkdir -p "$TEST_TMP"

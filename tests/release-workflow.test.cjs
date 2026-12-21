@@ -11,6 +11,15 @@ function workflow() {
   const text = fs.readFileSync(path.join(root, ".github/workflows/npm-publish.yml"), "utf8");
   return { document: YAML.parse(text), text };
 }
+test("container jobs trust only the physical checkout before project commands", () => {
+  const { document: w } = workflow();
+  for (const [name, job] of Object.entries(w.jobs)) {
+    const checkout = job.steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+    const trust = job.steps.findIndex((step) => step.name === "Trust checked-out workspace for container Git");
+    assert.equal(trust, checkout + 1, `${name}: trust must follow checkout immediately`);
+    assert.equal(job.steps[trust].run, 'git config --global --add safe.directory "$(pwd -P)"');
+  }
+});
 test("workflow triggers all main changes and queues them without cancellation", () => {
   const { document: w } = workflow();
   assert.deepEqual(w.on.push.branches, ["main"]);
