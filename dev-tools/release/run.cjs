@@ -1,0 +1,29 @@
+"use strict";
+
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const policy = require("./policy.cjs");
+const { preflight } = require("./preflight.cjs");
+
+async function main() {
+  policy.assertContext(process.env);
+  fs.mkdirSync(policy.artifactDirectory, { recursive: true });
+  const state = await preflight(process.env);
+  fs.writeFileSync(`${policy.artifactDirectory}/preflight.json`, JSON.stringify(state, null, 2) + "\n");
+  if (state.disposition === "complete") {
+    console.log(`Version ${state.tagVersion} is already completely released; nothing to publish`);
+    return;
+  }
+  execFileSync("npm", ["exec", "--no", "--", "semantic-release"], {
+    cwd: __dirname, stdio: "inherit",
+  });
+  const published = await preflight(process.env);
+  if (published.disposition !== "complete") {
+    throw new Error("Release command completed without a matching public npm/GitHub release");
+  }
+  fs.writeFileSync(`${policy.artifactDirectory}/published.json`, JSON.stringify(published, null, 2) + "\n");
+}
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

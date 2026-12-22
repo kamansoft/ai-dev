@@ -8,8 +8,8 @@ const { test } = require("node:test");
 
 const sourceRoot = path.resolve(__dirname, "..");
 const npmPath = "dev-tools/installer/npm";
-const scratchRoot = process.env.AIDEV_TEST_TMP;
-assert.ok(scratchRoot, "Set AIDEV_TEST_TMP to a story-local scratch directory");
+const scratchRoot = process.env.AIDEV_TEST_TMP || process.env.TMPDIR;
+assert.ok(scratchRoot, "Set AIDEV_TEST_TMP or TMPDIR to a story-local scratch directory");
 fs.mkdirSync(scratchRoot, { recursive: true });
 
 function command(cwd, program, args) {
