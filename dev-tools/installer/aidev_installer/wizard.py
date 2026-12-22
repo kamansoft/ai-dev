@@ -991,7 +991,7 @@ def _ask(
     prompt: str,
 ) -> str:
     output_fn(prompt.rstrip())
-    return input_fn(prompt)
+    return input_fn("")
 
 
 def _ask_choice(
