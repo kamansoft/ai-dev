@@ -50,6 +50,23 @@ ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
 
 > **Note:** The package is published as `@kamansoft/ai-dev` on the npm registry. Installing from any directory works — you do not need to clone this repository or run from inside it. The `-g` flag combined with `--allow-scripts` fails on npm 11.x; use `--location=global` and set `allow-scripts` via `npm config` instead.
 
+### Update from npm
+
+```bash
+# Check for updates
+npm outdated -g @kamansoft/ai-dev
+
+# Update to latest version
+npm update --location=global @kamansoft/ai-dev
+
+# Or install a specific version
+npm install --location=global @kamansoft/ai-dev@1.0.1
+
+# Verify the update
+ai-dev doctor
+ai-dev list-tools
+```
+
 ### Install from checkout (toolkit contributors)
 
 If you are modifying the toolkit itself, or need a particular development revision, clone this repository and use the local entry point instead:
