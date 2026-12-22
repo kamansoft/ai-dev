@@ -20,22 +20,35 @@ OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the 
 
 Get `@kamansoft/ai-dev` once (per machine), then run `ai-dev init` inside any repository you want to wire. Each project gets its own independent copy of the toolkit under `ai-dev/`.
 
-```bash
-# 1. Install the CLI globally (one time per machine)
-npm install -g @kamansoft/ai-dev
+**Prerequisites:** `git`, `bash`, `python3` (3.10 or newer). The npm package includes a `postinstall` script that verifies Python at install time.
 
-# 2. In your own repository, wire the toolkit configuration
+```bash
+# 1. Allow install scripts for this package (one time per machine)
+#    Required because the package runs postinstall.js to verify python3 >= 3.10.
+npm config set allow-scripts=@kamansoft/ai-dev --location=user
+
+# 2. Install the CLI globally (one time per machine)
+#    npm 11.x uses --location=global instead of -g when no package.json is in cwd.
+npm install --location=global @kamansoft/ai-dev
+
+# 3. Verify the install
+ai-dev doctor
+ai-dev list-tools
+
+# 4. In your own repository, wire the toolkit configuration
 cd ~/projects/your-repo
 ai-dev init --yes --tools copilot,kilo,claude
 
-# 3. Wire the runtime (ports, compose override, dgit.sh)
+# 5. Wire the runtime (ports, compose override, dgit.sh)
 ./ai-dev/dev-tools/core/bin/install.sh
 
-# 4. Start the shared data stack and build the application
+# 6. Start the shared data stack and build the application
 ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
 ```
 
-**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+) and, for step 4, Docker.
+**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+) and, for step 6, Docker.
+
+> **Note:** The package is published as `@kamansoft/ai-dev` on the npm registry. Installing from any directory works — you do not need to clone this repository or run from inside it. The `-g` flag combined with `--allow-scripts` fails on npm 11.x; use `--location=global` and set `allow-scripts` via `npm config` instead.
 
 ### Install from checkout (toolkit contributors)
 
