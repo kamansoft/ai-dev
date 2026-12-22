@@ -2,7 +2,7 @@
 
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
@@ -46,7 +46,7 @@ class WizardConfig:
     gitignore: GitignoreMode | None = None
     track_notes: bool | None = None
     track_ai_dev: bool | None = None
-    options: Mapping[str, str] = MappingProxyType({})
+    options: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     yes: bool = False
     dry_run: bool = False
     json_output: bool = False
