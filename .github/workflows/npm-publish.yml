@@ -76,6 +76,13 @@ jobs:
         run: |
           mkdir -p "$TEST_TMP"
           TMPDIR="$TEST_TMP" npm ci --prefix dev-tools/release --ignore-scripts --no-audit --no-fund
+      - name: Configure Git credentials for semantic-release
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Preflight, version and publish
         run: TMPDIR="$TEST_TMP" npm run release --prefix dev-tools/release
         env:
