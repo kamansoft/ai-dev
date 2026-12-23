@@ -89,6 +89,7 @@ jobs:
           TMPDIR="$TEST_TMP" npm run release --prefix dev-tools/release
         env:
           GH_TOKEN: ${{ github.token }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Retain verified package and recovery evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
