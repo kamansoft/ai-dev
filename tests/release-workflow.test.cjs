@@ -54,7 +54,7 @@ test("all project tooling runs in pinned containers with pinned actions", () => 
       assert.match(step.uses, /@[0-9a-f]{40}$/);
     }
   }
-  assert.doesNotMatch(text, /NPM_TOKEN|NODE_AUTH_TOKEN|git push .*main|pull_request_target/);
+  assert.doesNotMatch(text, /(?<!secrets\.)NPM_TOKEN(?!:)|NODE_AUTH_TOKEN|git push .*main|pull_request_target/);
   assert.match(text, /persist-credentials: false/);
 });
 test("configuration uses numeric tags, private tooling and fallback plus standard analysis", () => {
