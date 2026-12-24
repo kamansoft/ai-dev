@@ -14,6 +14,12 @@ async function main() {
     console.log(`Version ${state.tagVersion} is already completely released; nothing to publish`);
     return;
   }
+  console.error("DEBUG: GH_TOKEN=", process.env.GH_TOKEN ? "SET" : "NOT SET");
+  console.error("DEBUG: GITHUB_TOKEN=", process.env.GITHUB_TOKEN ? "SET" : "NOT SET");
+  console.error("DEBUG: NPM_TOKEN=", process.env.NPM_TOKEN ? "SET" : "NOT SET");
+  const { execFileSync } = require("node:child_process");
+  const remoteUrl = execFileSync("git", ["-C", __dirname, "../../..", "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+  console.error("DEBUG: remoteUrl=", remoteUrl);
   execFileSync("npm", ["exec", "--no", "--", "semantic-release"], {
     cwd: __dirname, stdio: "inherit",
     env: { ...process.env, GH_TOKEN: process.env.GH_TOKEN || process.env.GITHUB_TOKEN, GITHUB_TOKEN: process.env.GITHUB_TOKEN || process.env.GH_TOKEN, GIT_TERMINAL_PROMPT: "0" },
