@@ -91,7 +91,6 @@ jobs:
           git remote set-url origin "https://github.com/${{ github.repository }}.git"
           TMPDIR="$TEST_TMP" npm run release --prefix dev-tools/release
         env:
-          GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Retain verified package and recovery evidence
