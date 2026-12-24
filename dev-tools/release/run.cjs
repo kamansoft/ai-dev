@@ -16,6 +16,7 @@ async function main() {
   }
   execFileSync("npm", ["exec", "--no", "--", "semantic-release"], {
     cwd: __dirname, stdio: "inherit",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
   });
   const published = await preflight(process.env);
   if (published.disposition !== "complete") {
