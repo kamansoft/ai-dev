@@ -14,9 +14,11 @@ async function main() {
     console.log(`Version ${state.tagVersion} is already completely released; nothing to publish`);
     return;
   }
+  const releaseEnv = { ...process.env };
+  delete releaseEnv.GITHUB_ACTION;
   execFileSync("npm", ["exec", "--no", "--", "semantic-release"], {
     cwd: __dirname, stdio: "inherit",
-    env: { ...process.env, GITHUB_ACTION: "true" },
+    env: releaseEnv,
   });
   const published = await preflight(process.env);
   if (published.disposition !== "complete") {
