@@ -21,7 +21,7 @@ async function main() {
   const nextVersion = semver.inc(state.tagVersion, "patch");
   const pkgRoot = path.join(root, "dev-tools/installer/npm");
   const authToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
-  const authUrl = `https://x-access-token:${authToken}@github.com/${policy.repository}.git`;
+  const authUrl = `https://${authToken}@github.com/${policy.repository}.git`;
 
   // Stamp version in VERSION and package.json
   policy.stampVersion(root, nextVersion);
