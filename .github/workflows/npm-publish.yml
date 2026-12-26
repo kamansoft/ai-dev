@@ -85,13 +85,13 @@ jobs:
           chmod 600 ~/.git-credentials
           git config --global credential.helper store
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
       - name: Preflight, version and publish
         run: |
           git remote set-url origin "https://github.com/${{ github.repository }}.git"
           TMPDIR="$TEST_TMP" npm run release --prefix dev-tools/release
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Retain verified package and recovery evidence
         if: always()
