@@ -260,9 +260,15 @@ The full list of settings is in [section 15.1](#151-settings-of-configai-devenv)
 
 ### 8.1 Purpose
 
-`install.sh` onboards a repository (or repairs it) so every other tool works. It is idempotent. `--check` is read-only and exits 1 on drift. `--refresh` also rewrites the managed regions of the override. `--profile` and `--language` force the detection.
+`ai-dev init` onboards a repository (or repairs it) so every other tool works. It is idempotent. It runs the wizard,
+detects profile and language, lets the developer select tools and components, renders each tool's agents/skills/rules/
+hooks/MCP/commands into the repository, copies the `ai-dev/` runtime folder, writes `ai-dev/install.lock.json`, and —
+for `compose-app` projects — also wires the runtime: host ports from the registry, the compose override, `dgit.sh`, and
+the state folder. When `ai-dev/install.lock.json` exists, `ai-dev init` skips the symlink and kit-link steps (those are
+now owned by the CLI) and refuses to replace a real `ai-dev/` folder.
 
-The CLI that runs before `install.sh` is `ai-dev` (installed from npm as `@kamansoft/ai-dev`, or run from a checkout via `dev-tools/core/bin/ai-dev`). `ai-dev init` runs the wizard, detects profile and language, lets the developer select tools and components, renders each tool's agents/skills/rules/hooks/MCP/commands into the repository, copies the `ai-dev/` runtime folder, and writes `ai-dev/install.lock.json`. `install.sh` then handles runtime wiring only: project.env knobs, host ports from the registry, the compose override, `dgit.sh`, and the state folder. When `ai-dev/install.lock.json` exists, `install.sh` skips the symlink and kit-link steps (those are now owned by the CLI) and refuses to replace a real `ai-dev/` folder.
+For toolkit development from a checkout, the legacy `install.sh` still performs the same runtime wiring (it lives in the
+toolkit, not in a wired repository). The npm-installed `ai-dev` command does not use `install.sh`.
 
 ### 8.2 Sequence
 
@@ -286,19 +292,19 @@ sequenceDiagram
   CLI->>FS: copy ai-dev/ runtime folder (guards, hooks, scripts, VERSION)
   CLI->>FS: write ai-dev/install.lock.json
   CLI->>EX: write managed block (git exclusion policy)
-  Dev->>IN: run install.sh
-  IN->>TK: managed block or kit links of another toolkit?
-  TK-->>IN: none (otherwise exit 2, nothing changed)
-  IN->>PT: row for this project in registry/ports.tsv
-  PT-->>IN: existing row, or newly allocated api and health ports
-  IN->>FS: write project.env knobs
-  IN->>FS: render docker-compose.override.yaml only if absent
-  IN->>FS: dgit.sh symlink (compose-app only)
-  IN->>ST: create state folder
-  IN-->>Dev: list of ok, fixed, warn and drift items
+  CLI->>PT: row for this project in registry/ports.tsv
+  PT-->>CLI: existing row, or newly allocated api and health ports
+  CLI->>FS: write project.env knobs
+  CLI->>FS: render docker-compose.override.yaml only if absent
+  CLI->>FS: dgit.sh symlink (compose-app only)
+  CLI->>ST: create state folder
+  CLI-->>Dev: list of ok, fixed, warn and drift items
+  note right of CLI: install.sh (checkout/toolkit only) performs the same runtime wiring; the npm CLI does not use it
 ```
 
-**Takeaway.** `ai-dev init` renders committed, tool-native configuration; `install.sh` wires the untracked runtime (ports, override, dgit). The installer only creates untracked things, and it refuses to guess when another toolkit is present.
+**Takeaway.** `ai-dev init` renders committed, tool-native configuration and wires the untracked runtime (ports, override,
+`dgit`, state folder). For toolkit development from a checkout, the legacy `install.sh` performs the same runtime wiring;
+the npm-installed `ai-dev` command does not use `install.sh`.
 
 ### 8.3 Detection
 

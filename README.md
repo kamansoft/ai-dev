@@ -77,24 +77,20 @@ If you are modifying the toolkit itself, or need a particular development revisi
 |---|---------|--------------|
 | 1 | `git clone <this-repo> ~/projects/ai-dev && cd ~/projects/ai-dev` | Clone the toolkit |
 | 2 | `cp -r examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"` | Copy the sample out and commit it |
-| 3 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Run the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json` |
-| 4 | `/path/to/ai-dev/dev-tools/core/bin/install.sh` | Wires the runtime: picks profile/language, allocates host ports, writes the compose override and `dgit.sh` |
-| 5 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
+| 3 | `/path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot` | Runs the wizard: renders Copilot configuration, copies the `ai-dev/` runtime, writes `ai-dev/install.lock.json`, and wires the compose-app runtime (host ports, compose override, `dgit.sh`) |
+| 4 | `/path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build` | Starts shared Postgres + pgvector (once per machine), then builds and starts the application on network `aidev-net` |
 
 ```bash
 # 1. Clone the toolkit and copy the sample
 cp -r /path/to/ai-dev/examples/python-api ~/projects/python-api && cd ~/projects/python-api && git init -q -b main && git add . && git commit -qm "initial import"
 
-# 2. Install the toolkit configuration (checkout path)
+# 2. Install the toolkit configuration and wire the runtime (checkout path)
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
 
-# 3. Wire the runtime
-/path/to/ai-dev/dev-tools/core/bin/install.sh
-
-# 4. Start the shared data stack and the application
+# 3. Start the shared data stack and the application
 /path/to/ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
 
-# 5. Call the application
+# 4. Call the application
 curl -s "http://127.0.0.1:$(awk -F'\t' '$1=="python-api" {print $3}' /path/to/ai-dev/registry/ports.tsv)/db"
 ```
 
@@ -282,7 +278,7 @@ flowchart LR
 The detailed architecture lives in **[docs/architecture.md](docs/architecture.md)**. It covers:
 
 - [**The system on one page**](docs/architecture.md#2-the-system-on-one-page) — players, concepts and the full Mermaid diagrams for the network, database flow, story lifecycle, guards and the installer CLI.
-- [**How a repository gets wired**](docs/architecture.md#8-how-a-repository-gets-wired) — `ai-dev init` renders tool-native config, `install.sh` wires ports, override and `dgit.sh`.
+- [**How a repository gets wired**](docs/architecture.md#8-how-a-repository-gets-wired) — `ai-dev init` renders tool-native config and wires the compose-app runtime (host ports, compose override, `dgit.sh`).
 - [**Running an application**](docs/architecture.md#9-running-an-application-network-database-ports) — `aidev-net`, the compose override, per-project databases and the port registry.
 - [**The vector stack and MCP**](docs/architecture.md#10-the-vector-stack-and-mcp) — Qdrant, Ollama, embeddings and the three MCP servers.
 - [**The agent layer**](docs/architecture.md#11-the-agent-layer-kit-guards-planner-limit-story-lifecycle) — agents, guards G1–G9, the planner hard limit, reports and the workbench.

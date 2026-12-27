@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from .backup import atomic_write_bytes
+from .compose import apply_compose_wiring, compose_wiring_values
 from .context import Detection, GitignoreMode, InstallContext
 from .detect import KNOWN_LANGUAGES, KNOWN_PROFILES, detect
 from .executor import ExecutionResult, Executor
@@ -424,6 +425,13 @@ def _apply_and_verify(
             f"ai-dev/projects-dev-notes/{notes_project}",
             _plan_paths(plan),
         )
+        if selection.context.profile == "compose-app":
+            apply_compose_wiring(
+                selection.context.project_root,
+                selection.context.toolkit_root,
+                selection.context,
+                output=output_fn,
+            )
         verification = executor.execute(
             plan,
             mode="check",
@@ -474,6 +482,19 @@ def build_install_plan(
         track_ai_dev=track_ai_dev,
     )
     context_options["lang_ub_gates"] = language_setting(base_context, "LANG_UB_GATES")
+    if base_context.profile == "compose-app":
+        compose = compose_wiring_values(base_context, toolkit_root, persist=False)
+        context_options.update(
+            {
+                "app_service": compose["app_service"],
+                "app_port": compose["app_port"],
+                "app_health_port": compose["app_health_port"],
+                "app_alias": compose["app_alias"],
+                "api_port": compose["api_port"],
+                "health_port": compose["health_port"],
+                "pgdatabase": compose["pgdatabase"],
+            }
+        )
     context = InstallContext(
         project_root=base_context.project_root,
         toolkit_root=base_context.toolkit_root,

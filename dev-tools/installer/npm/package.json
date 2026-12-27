@@ -1,6 +1,6 @@
 {
   "name": "@kamansoft/ai-dev",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "ai-dev CLI — install project-scoped AI tooling configuration via npm (host machine global install).",
   "repository": {
     "type": "git",
