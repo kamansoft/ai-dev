@@ -107,13 +107,10 @@ npm install -g @kamansoft/ai-dev
 cd ~/projects/your-repo
 ai-dev init --yes --tools copilot,kilo,claude
 
-# 3. Wire the runtime (ports, knobs, compose override, dgit)
-./ai-dev/dev-tools/core/bin/install.sh
-
-# 4. Start the shared Postgres + pgvector stack (once per machine)
+# 3. Start the shared Postgres + pgvector stack (once per machine)
 ai-dev/dev-tools/data/bin/up.sh
 
-# 5. Build and start the application
+# 4. Build and start the application
 ./ai-dev/dev-tools/core/bin/run.sh up --build
 ```
 

@@ -18,7 +18,7 @@ OpenCode, Antigravity, Cursor, Claude Code). The configuration travels with the 
 
 ### Install from npm
 
-Get `@kamansoft/ai-dev` once (per machine), then run `ai-dev init` inside any repository you want to wire. Each project gets its own independent copy of the toolkit under `ai-dev/`.
+`ai-dev` is installed **once per machine** (host), and all main functionality lives in that host-installed command. Then run `ai-dev init` inside any repository you want to wire. Per-project `ai-dev init` renders only the tool-native configuration for the AI extensions you choose (agents, skills, rules, hooks, MCP) — there is no per-project install script.
 
 **Prerequisites:** `git`, `bash`, `python3` (3.10 or newer). The npm package includes a `postinstall` script that verifies Python at install time.
 
@@ -38,17 +38,19 @@ ai-dev list-tools
 # 4. In your own repository, wire the toolkit configuration
 cd ~/projects/your-repo
 ai-dev init --yes --tools copilot,kilo,claude
-
-# 5. Wire the runtime (ports, compose override, dgit.sh)
-./ai-dev/dev-tools/core/bin/install.sh
-
-# 6. Start the shared data stack and build the application
-ai-dev/dev-tools/data/bin/up.sh && ./ai-dev/dev-tools/core/bin/run.sh up --build
 ```
 
-**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+) and, for step 6, Docker.
+**No checkout required** — the `ai-dev` command pulls its Python implementation from its npm vendor snapshot, so a project only needs `git`, `bash`, `python3` (3.10+).
 
 > **Note:** The package is published as `@kamansoft/ai-dev` on the npm registry. Installing from any directory works — you do not need to clone this repository or run from inside it. The `-g` flag combined with `--allow-scripts` fails on npm 11.x; use `--location=global` and set `allow-scripts` via `npm config` instead.
+>
+> In non-TTY / CI contexts, `ai-dev update` prompts interactively and fails without `--yes`. Always run `ai-dev update --yes` there.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE) — the most common simple and permissive open-source license (OSI-approved), used by Babel, .NET, and Rails.
+
+Copyright (c) 2026 Kamansoft.
 
 ### Update from npm
 
@@ -208,7 +210,6 @@ Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
 ```bash
 cd ~/projects/your-repo
 ai-dev init --yes --tools copilot,kilo,claude
-./ai-dev/dev-tools/core/bin/install.sh
 ```
 
 `ai-dev init` asks (or takes `--yes`) which tools to install. The wizard prints what it detected: the **profile** (what kind of
