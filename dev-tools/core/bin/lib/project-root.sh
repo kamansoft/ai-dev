@@ -32,8 +32,11 @@ resolve_project_name() { printf '%s\n' "${AIDEV_PROJECT:-$(basename "$1")}"; }
 resolve_state_dir_for_project() {
   local project="$1"
   if [[ -n "${AIDEV_STATE_HOME:-}" ]]; then printf '%s\n' "$AIDEV_STATE_HOME"; return 0; fi
-  if [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then printf '%s\n' "$AIDEV_TOOLKIT_HOME/projects-dev-notes/$project/local-dev"; return 0; fi
+  # A runtime copy keeps its own state under ai-dev/local-dev, exactly where
+  # `ai-dev init` wrote project.env. Check this before the toolkit home so a
+  # CLI-installed project finds its knobs instead of looking in the toolkit.
   if [[ "${AIDEV_RUNTIME_COPY:-false}" == true ]]; then printf '%s\n' "$AIDEV_HOME/local-dev"; return 0; fi
+  if [[ -n "${AIDEV_TOOLKIT_HOME:-}" ]]; then printf '%s\n' "$AIDEV_TOOLKIT_HOME/projects-dev-notes/$project/local-dev"; return 0; fi
   printf '%s\n' "$AIDEV_HOME/projects-dev-notes/$project/local-dev"
 }
 
