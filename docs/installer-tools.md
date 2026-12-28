@@ -111,7 +111,6 @@ Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
 ```bash
 cd ~/projects/your-repo
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot,kilo,claude
-/path/to/ai-dev/dev-tools/core/bin/install.sh
 /path/to/ai-dev/dev-tools/data/bin/up.sh
 /path/to/ai-dev/dev-tools/core/bin/run.sh up --build
 ```

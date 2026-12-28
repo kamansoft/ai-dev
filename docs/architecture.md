@@ -140,7 +140,7 @@ ai-dev is a **stand-alone** toolkit. It is not tied to a company, a cloud, a lan
 
 All published ports bind to `127.0.0.1`, so nothing is exposed to the local network.
 
-### 4.2 Per-repository pieces (created by `install.sh`, never committed)
+### 4.2 Per-repository pieces (created by `ai-dev init`, never committed)
 
 | Item | Kind | Purpose |
 | --- | --- | --- |
@@ -392,7 +392,6 @@ instead of the npm package:
 
 ```bash
 /path/to/ai-dev/dev-tools/core/bin/ai-dev init --yes --tools copilot
-/path/to/ai-dev/dev-tools/core/bin/install.sh
 ```
 
 The bash shim resolves the checkout root from its own location (`${BASH_SOURCE[0]}`), sets `PYTHONPATH` to point at the checkout's
@@ -485,7 +484,7 @@ The wait is controlled by `AIDEV_UP_WAIT_SECONDS` (0 skips it). A non-HTTP servi
 
 ### 9.5 Ports
 
-Ports come from [registry/ports.tsv](../registry/ports.tsv.example): columns `project`, `alias`, `api`, `health`, tab-separated. `install.sh` appends one row per compose-app project from the first free port of `AIDEV_API_PORT_RANGE` (default 5100 to 5199) and `AIDEV_HEALTH_PORT_RANGE` (5200 to 5299). It never changes an existing row, refuses an alias that is already used, and reports duplicates as drift. The file is machine-specific and git-ignored.
+Ports come from [registry/ports.tsv](../registry/ports.tsv.example): columns `project`, `alias`, `api`, `health`, tab-separated. `ai-dev init` appends one row per compose-app project from the first free port of `AIDEV_API_PORT_RANGE` (default 5100 to 5199) and `AIDEV_HEALTH_PORT_RANGE` (5200 to 5299). It never changes an existing row, refuses an alias that is already used, and reports duplicates as drift. The file is machine-specific and git-ignored.
 
 ### 9.6 Other everyday tools
 
@@ -499,6 +498,8 @@ Ports come from [registry/ports.tsv](../registry/ports.tsv.example): columns `pr
 ---
 
 ## 10. The vector stack and MCP
+
+**RAG (retrieval-augmented generation).** The vector stack is ai-dev's RAG system: code is indexed into a Qdrant vector collection with embeddings, so the editor's AI agent queries Qdrant via MCP to retrieve relevant code chunks before generating answers. Aperio adds memory and wiki storage with the same embeddings. This grounds the agent's answers in the actual codebase — not just its training data — reducing hallucinations and freeing it from re-reading files.
 
 **Why:** an agent should search code by meaning and recall earlier decisions instead of reading files "to get oriented".
 
@@ -626,7 +627,7 @@ flowchart TB
 | --- | --- | --- |
 | File edits | create or edit under `projects-dev-notes/<this project>/`, after following symlinks | denied, including `local-dev/`, human-owned story files and the approval marker |
 | Reading | any file that is not class A | class A denied |
-| Terminal | one command or a `|` pipe of: `cat head tail wc cut tr sort jq diff grep` (named files, no globs, no recursion), `ls find du stat echo pwd date basename dirname realpath`, read-only `git`/`dgit.sh` (`status log diff show blame grep ls-files ...`), `gh` view, list and search forms and `gh api` GET, `docker ps images logs`, `inspect --format`, network and volume `ls`/`inspect`, `compose ps logs config --quiet`, `curl` GET or HEAD, `env-view.sh`, `install.sh --check`, `status.sh`, `ub.sh uml ir|render` with `--out` inside a story folder, and `mkdir -p` inside the notes folder | denied: `;`, `&&`, `||`, redirections, substitutions, variable expansion, background jobs, package managers, runtimes, builds, `sed`, `awk`, `xargs`, `tee`, `rm`, `cp`, `mv` and every other write |
+| Terminal | one command or a `|` pipe of: `cat head tail wc cut tr sort jq diff grep` (named files, no globs, no recursion), `ls find du stat echo pwd date basename dirname realpath`, read-only `git`/`dgit.sh` (`status log diff show blame grep ls-files ...`), `gh` view, list and search forms and `gh api` GET, `docker ps images logs`, `inspect --format`, network and volume `ls`/`inspect`, `compose ps logs config --quiet`, `curl` GET or HEAD, `env-view.sh`, `ai-dev verify` (CLI) or `install.sh --check` (checkout), `status.sh`, `ub.sh uml ir|render` with `--out` inside a story folder, and `mkdir -p` inside the notes folder | denied: `;`, `&&`, `||`, redirections, substitutions, variable expansion, background jobs, package managers, runtimes, builds, `sed`, `awk`, `xargs`, `tee`, `rm`, `cp`, `mv` and every other write |
 | Tools | read, search, todo, loading skills | denied |
 
 ### 11.5 Reports
@@ -1056,8 +1057,8 @@ erDiagram
 
 | Task | Command |
 | --- | --- |
-| Wire or repair a repository | `core/install.sh` |
-| Check for drift (read-only) | `core/install.sh --check` |
+| Wire or repair a repository | `ai-dev init` (CLI) or `core/install.sh` (checkout) |
+| Check for drift (read-only) | `ai-dev verify` (CLI) or `core/install.sh --check` (checkout) |
 | Start the data stack | `ai-dev/dev-tools/data/bin/up.sh` |
 | Create the project's database | `ai-dev/dev-tools/data/bin/seed.sh` |
 | Start the application | `core/run.sh up` |

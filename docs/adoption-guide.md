@@ -7,7 +7,7 @@ every step is on paper". Terms you do not know are in the [glossary](glossary.md
 
 ```mermaid
 flowchart TD
-  A["Your repository"] -->|"ai-dev init<br/>rendered config + copied runtime"| B["ai-dev toolkit<br/>one strategy per AI tool"]
+  A["Your repository"] -->|"ai-dev init<br/>renders config + copies runtime + wires compose-app"| B["ai-dev toolkit<br/>one strategy per AI tool"]
   B --> C["Agent kit<br/>planner, implementer, verifier,<br/>skills, standards, guards"]
   B --> D["Harness<br/>run, probe, dgit, report"]
   B --> E["Shared stacks<br/>Postgres + pgvector, vector index"]
