@@ -71,6 +71,29 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("yes", "no"),
         help="track the rendered ai-dev/ folder in git (default: yes)",
     )
+    common.add_argument(
+        "--allow-track",
+        metavar="PATH",
+        action="append",
+        dest="allow_track",
+        help="allow tracking of a specific installed artifact path or folder prefix "
+        "(repeatable); removes matched paths from the git-exclude block",
+    )
+    common.add_argument(
+        "--untrack",
+        metavar="PATH",
+        action="append",
+        dest="untrack",
+        help="remove a currently-tracked installed artifact from git (git rm --cached) "
+        "and add it to the exclude block (repeatable)",
+    )
+    common.add_argument(
+        "--untrack-all",
+        action="store_true",
+        dest="untrack_all",
+        help="untrack all ai-dev-installed files from git at once (git rm --cached on every "
+        "artifact path in the lock), then exclude them all",
+    )
     common.add_argument("--yes", action="store_true", help="accept confirmations")
     common.add_argument(
         "--dry-run",
@@ -117,6 +140,9 @@ def build_parser() -> argparse.ArgumentParser:
         rewrite_jsonc=False,
         track_notes=None,
         track_ai_dev=None,
+        allow_track=None,
+        untrack=None,
+        untrack_all=False,
     )
     commands = parser.add_subparsers(dest="command", required=True)
     command_help = {
@@ -180,11 +206,15 @@ def _install(arguments: argparse.Namespace) -> int:
     old_lock = LockStore(project_root).load()
     command = arguments.command
     if arguments.gitignore is not None and (
-        arguments.track_notes is not None or arguments.track_ai_dev is not None
+        arguments.track_notes is not None
+        or arguments.track_ai_dev is not None
+        or arguments.allow_track is not None
+        or arguments.untrack is not None
+        or arguments.untrack_all
     ):
         raise WizardError(
-            "--gitignore and --track-notes/--track-ai-dev are mutually exclusive; "
-            "use one or the other"
+            "--gitignore and --track-notes/--track-ai-dev/--allow-track/--untrack/"
+            "--untrack-all are mutually exclusive; use one or the other"
         )
     mode = "update" if command == "update" else "init"
     dry_run = bool(arguments.dry_run)
@@ -202,6 +232,9 @@ def _install(arguments: argparse.Namespace) -> int:
         gitignore=arguments.gitignore,
         track_notes=_yes_no(arguments.track_notes),
         track_ai_dev=_yes_no(arguments.track_ai_dev),
+        allow_track=tuple(arguments.allow_track or []),
+        untrack=tuple(arguments.untrack or []),
+        untrack_all=bool(arguments.untrack_all),
         yes=bool(arguments.yes),
         dry_run=dry_run,
         json_output=bool(arguments.json),

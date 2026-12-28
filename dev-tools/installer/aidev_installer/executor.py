@@ -1356,6 +1356,7 @@ class Executor:
             components=metadata.components or (old_lock.components if old_lock else ()),
             track_notes=metadata.track_notes,
             track_ai_dev=metadata.track_ai_dev,
+            allow_track=metadata.allow_track,
             artifacts=tuple(entries),
         )
 

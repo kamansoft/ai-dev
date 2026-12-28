@@ -207,5 +207,61 @@ class LockSchemaTest(unittest.TestCase):
         return Path(directory.name)
 
 
+class LockAllowTrackTest(unittest.TestCase):
+    """Exercise the allow_track field on InstallLock."""
+
+    def test_allow_track_round_trips_empty_default(self) -> None:
+        """A lock without allow_track deserializes to an empty tuple."""
+
+        data = valid_lock_data()
+        lock = lock_from_dict(data)
+        self.assertEqual(lock.allow_track, ())
+
+    def test_allow_track_round_trips_non_empty(self) -> None:
+        """allow_track serializes and deserializes as a list of strings."""
+
+        data = valid_lock_data()
+        data["allow_track"] = [".claude/agents/", ".kilo/"]
+        lock = lock_from_dict(data)
+        self.assertEqual(lock.allow_track, (".claude/agents/", ".kilo/"))
+
+        serialized = LockStore(Path("/tmp")).to_dict(lock)
+        self.assertEqual(serialized["allow_track"], [".claude/agents/", ".kilo/"])
+
+    def test_allow_track_absent_field_defaults_to_empty(self) -> None:
+        """allow_track absent from JSON defaults to empty tuple."""
+
+        data = valid_lock_data()
+        lock = lock_from_dict(data)
+        self.assertEqual(lock.allow_track, ())
+
+    def test_allow_track_absolute_path_is_rejected(self) -> None:
+        """An absolute path in allow_track raises LockError."""
+
+        data = valid_lock_data()
+        data["allow_track"] = ["/etc/passwd"]
+
+        with self.assertRaises(LockError):
+            lock_from_dict(data)
+
+    def test_allow_track_dotdot_path_is_rejected(self) -> None:
+        """A path with .. in allow_track raises LockError."""
+
+        data = valid_lock_data()
+        data["allow_track"] = ["../etc/passwd"]
+
+        with self.assertRaises(LockError):
+            lock_from_dict(data)
+
+    def test_allow_track_empty_string_is_rejected(self) -> None:
+        """An empty string in allow_track raises LockError."""
+
+        data = valid_lock_data()
+        data["allow_track"] = [""]
+
+        with self.assertRaises(LockError):
+            lock_from_dict(data)
+
+
 if __name__ == "__main__":
     unittest.main()

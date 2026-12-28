@@ -47,6 +47,9 @@ class WizardConfig:
     gitignore: GitignoreMode | None = None
     track_notes: bool | None = None
     track_ai_dev: bool | None = None
+    allow_track: tuple[str, ...] = ()
+    untrack: tuple[str, ...] = ()
+    untrack_all: bool = False
     options: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     yes: bool = False
     dry_run: bool = False
@@ -68,6 +71,9 @@ class WizardResult:
     profile: str = ""
     language: str = ""
     gitignore: GitignoreMode = "no"
+    allow_track: tuple[str, ...] = ()
+    untrack: tuple[str, ...] = ()
+    untrack_all: bool = False
     execution: ExecutionResult | None = None
     plan: InstallPlan | None = None
     migration_paths: tuple[str, ...] = ()
@@ -85,6 +91,9 @@ class WizardResult:
             "profile": self.profile,
             "language": self.language,
             "gitignore": self.gitignore,
+            "allow_track": list(self.allow_track),
+            "untrack": list(self.untrack),
+            "untrack_all": self.untrack_all,
             "migrated": list(self.migration_paths),
         }
         if self.execution is not None:
@@ -129,6 +138,9 @@ class _Selection:
     gitignore: GitignoreMode
     track_notes: bool
     track_ai_dev: bool
+    allow_track: tuple[str, ...]
+    untrack: tuple[str, ...]
+    untrack_all: bool
     plan: InstallPlan
     context: InstallContext
 
@@ -152,6 +164,9 @@ class _Selection:
             profile=self.profile,
             language=self.language,
             gitignore=self.gitignore,
+            allow_track=self.allow_track,
+            untrack=self.untrack,
+            untrack_all=self.untrack_all,
             execution=execution,
             plan=self.plan,
             migration_paths=migration_paths,
@@ -218,6 +233,19 @@ def run_wizard(
         selection.plan,
     )
     if config.dry_run or config.mode == "plan":
+        if (config.untrack or config.untrack_all) and config.dry_run:
+            untrack_paths: list[str] = []
+            if config.untrack_all:
+                old_lock = lock_store.load()
+                if old_lock is not None and old_lock.artifacts:
+                    untrack_paths = [entry.path for entry in old_lock.artifacts]
+                else:
+                    untrack_paths = _plan_paths(selection.plan)
+            else:
+                untrack_paths = list(config.untrack)
+            output_fn("Would untrack the following paths:")
+            for p in untrack_paths:
+                output_fn(f"  {p}")
         _show_diffs(evaluation.diffs, output_fn)
         return selection.result(
             exit_code=evaluation.exit_code,
@@ -300,6 +328,7 @@ def _resolve_selection(
     options = _collect_options(selected, config, input_fn, output_fn)
     gitignore = _select_gitignore(config, old_lock, input_fn, output_fn)
     track_notes, track_ai_dev = _select_tracking(config, old_lock, input_fn, output_fn)
+    allow_track = _select_allow_track(config, old_lock)
     plan, context = build_install_plan(
         config,
         selected,
@@ -311,6 +340,7 @@ def _resolve_selection(
         options,
         track_notes=track_notes,
         track_ai_dev=track_ai_dev,
+        allow_track=allow_track,
     )
     return _Selection(
         selected=selected,
@@ -321,6 +351,9 @@ def _resolve_selection(
         gitignore=gitignore,
         track_notes=track_notes,
         track_ai_dev=track_ai_dev,
+        allow_track=allow_track,
+        untrack=config.untrack,
+        untrack_all=config.untrack_all,
         plan=plan,
         context=context,
     )
@@ -410,21 +443,66 @@ def _apply_and_verify(
         rewrite_jsonc=config.rewrite_jsonc,
     )
     if result.exit_code == 0:
+        # --untrack / --untrack-all: run git rm --cached on specified paths
+        if config.untrack or config.untrack_all:
+            untrack_paths: list[str] = []
+            if config.untrack_all:
+                if old_lock is not None and old_lock.artifacts:
+                    untrack_paths = [entry.path for entry in old_lock.artifacts]
+                else:
+                    untrack_paths = _plan_paths(plan)
+            else:
+                untrack_paths = list(config.untrack)
+            # Validate paths against lock artifacts
+            lock_for_validation = old_lock
+            if lock_for_validation is not None:
+                _validate_untrack_paths(untrack_paths, lock_for_validation)
+            if not config.dry_run:
+                if not config.yes:
+                    output_fn("Untrack these files from git?")
+                    for p in untrack_paths:
+                        output_fn(f"  {p}")
+                    answer = _ask(input_fn, output_fn, "Proceed? [y/N]: ").strip().lower()
+                    if answer not in {"y", "yes"}:
+                        output_fn("Untrack aborted.")
+                        return result
+                git_rm_cached(
+                    selection.context.project_root,
+                    untrack_paths,
+                    dry_run=config.dry_run,
+                )
+                untrack_changes = result.changes + tuple(
+                    Change(p, "untracked", "removed from git index", ())
+                    for p in untrack_paths
+                )
+                result = ExecutionResult(
+                    changes=untrack_changes,
+                    exit_code=result.exit_code,
+                    diffs=result.diffs,
+                )
+            else:
+                output_fn("Would untrack the following paths:")
+                for p in untrack_paths:
+                    output_fn(f"  {p}")
+
         apply_gitignore_policy(
             selection.context.project_root,
             selection.gitignore,
             _plan_paths(plan),
+            selection.allow_track,
         )
-        notes_project = selection.context.options.get("project") or Path(
-            selection.context.project_root
-        ).name
-        apply_tracking_policy(
-            selection.context.project_root,
-            selection.track_notes,
-            selection.track_ai_dev,
-            f"ai-dev/projects-dev-notes/{notes_project}",
-            _plan_paths(plan),
-        )
+        if selection.gitignore != "local":
+            notes_project = selection.context.options.get("project") or Path(
+                selection.context.project_root
+            ).name
+            apply_tracking_policy(
+                selection.context.project_root,
+                selection.track_notes,
+                selection.track_ai_dev,
+                f"ai-dev/projects-dev-notes/{notes_project}",
+                _plan_paths(plan),
+                selection.allow_track,
+            )
         if selection.context.profile == "compose-app":
             apply_compose_wiring(
                 selection.context.project_root,
@@ -460,6 +538,7 @@ def build_install_plan(
     options: Mapping[str, str],
     track_notes: bool = True,
     track_ai_dev: bool = True,
+    allow_track: tuple[str, ...] = (),
 ) -> tuple[InstallPlan, InstallContext]:
     """Build a complete strategy and runtime installation plan."""
 
@@ -523,6 +602,7 @@ def build_install_plan(
         gitignore=gitignore,
         track_notes=track_notes,
         track_ai_dev=track_ai_dev,
+        allow_track=allow_track,
         tools=tool_ids,
         components=tuple(sorted(components)),
     )
@@ -536,11 +616,16 @@ def apply_gitignore_policy(
     project_root: Path | str,
     mode: GitignoreMode,
     artifact_paths: Iterable[str],
+    allow_track: Iterable[str] = (),
 ) -> None:
     """Apply the selected local or shared git exclusion policy."""
 
     root = Path(project_root).resolve()
-    patterns = sorted({path for path in artifact_paths if path})
+    allow = tuple(allow_track)
+    patterns = sorted({
+        path for path in artifact_paths
+        if path and not any(path.startswith(prefix) for prefix in allow)
+    })
     _replace_managed_block(
         root / ".gitignore",
         _BACKUP_BEGIN,
@@ -580,6 +665,7 @@ def apply_tracking_policy(
     track_ai_dev: bool,
     notes_rel_path: str,
     artifact_paths: Iterable[str],
+    allow_track: Iterable[str] = (),
 ) -> None:
     """Apply per-folder git tracking choices to .git/info/exclude only.
 
@@ -588,11 +674,15 @@ def apply_tracking_policy(
     """
 
     root = Path(project_root).resolve()
+    allow = tuple(allow_track)
     exclude_paths: list[str] = []
     if not track_notes:
-        exclude_paths.append(notes_rel_path)
+        if not any(notes_rel_path.startswith(prefix) for prefix in allow):
+            exclude_paths.append(notes_rel_path)
     if not track_ai_dev:
-        exclude_paths.extend(path for path in artifact_paths if path and path != notes_rel_path)
+        for path in artifact_paths:
+            if path and path != notes_rel_path and not any(path.startswith(prefix) for prefix in allow):
+                exclude_paths.append(path)
     exclude = root / ".git" / "info" / "exclude"
     if exclude_paths:
         _replace_managed_block(exclude, _GITIGNORE_BEGIN, _GITIGNORE_END, sorted(set(exclude_paths)))
@@ -605,6 +695,69 @@ def remove_backup_exclusion(project_root: Path | str) -> None:
 
     root = Path(project_root).resolve()
     _remove_managed_block(root / ".gitignore", _BACKUP_BEGIN, _BACKUP_END)
+
+
+def git_rm_cached(
+    root: Path,
+    paths: Iterable[str],
+    *,
+    dry_run: bool = False,
+) -> list[str]:
+    """Remove paths from the git index (git rm --cached). Returns actually-untracked paths."""
+
+    root = Path(root).resolve()
+    untracked: list[str] = []
+    path_list = [p for p in paths if p]
+    if not path_list:
+        return untracked
+    if dry_run:
+        return path_list
+    # Determine if any path is a directory (needs -r flag)
+    has_dir = any((root / p).is_dir() for p in path_list)
+    cmd = ["git", "rm", "--cached", "--ignore-unmatch"]
+    if has_dir:
+        cmd.append("-r")
+    cmd.extend(["--", *path_list])
+    try:
+        completed = subprocess.run(
+            cmd,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return untracked
+    if completed.returncode == 0:
+        untracked.extend(path_list)
+        return untracked
+    # Partial success: some paths may have been removed, others already untracked
+    # Parse stderr for "did not match" (already untracked) vs real errors
+    for p in path_list:
+        if p in completed.stdout or p in completed.stderr:
+            continue
+        # If git reports "did not match", it was already untracked (no-op)
+        untracked.append(p)
+    # If nothing matched, treat all as already-untracked (no-op)
+    if not untracked:
+        untracked.extend(path_list)
+    return untracked
+
+
+def _validate_untrack_paths(
+    paths: Iterable[str],
+    lock: InstallLock,
+) -> tuple[str, ...]:
+    """Validate that each path is a known installed artifact. Raise WizardError for unknowns."""
+
+    artifact_paths = {entry.path for entry in lock.artifacts}
+    unknown = [p for p in paths if p not in artifact_paths]
+    if unknown:
+        raise WizardError(
+            f"cannot untrack paths not owned by ai-dev: {', '.join(unknown)}. "
+            f"Owned artifact paths: {', '.join(sorted(artifact_paths))}"
+        )
+    return tuple(paths)
 
 
 def _registered_strategies() -> tuple[Any, ...]:
@@ -979,18 +1132,31 @@ def _select_gitignore(
     if config.gitignore is not None:
         return config.gitignore
     if _is_noninteractive(config):
-        return old_lock.gitignore if old_lock is not None else "no"
-    default = old_lock.gitignore if old_lock is not None else "no"
+        return old_lock.gitignore if old_lock is not None else "local"
+    default = old_lock.gitignore if old_lock is not None else "local"
     output_fn("Git policy:")
-    output_fn("  1. Commit installed files (default)")
-    output_fn("  2. Exclude installed files locally")
+    output_fn("  1. Commit installed files")
+    output_fn("  2. Exclude installed files locally (default)")
     output_fn("  3. Exclude installed files in shared .gitignore")
-    answer = _ask(input_fn, output_fn, "Choose git policy [1]: ").strip()
+    answer = _ask(input_fn, output_fn, "Choose git policy [2]: ").strip()
     choices = {"1": "no", "2": "local", "3": "shared"}
     selected = choices.get(answer, default)
     if selected not in {"no", "local", "shared"}:
-        selected = "no"
+        selected = "local"
     return selected
+
+
+def _select_allow_track(
+    config: WizardConfig,
+    old_lock: InstallLock | None,
+) -> tuple[str, ...]:
+    """Resolve allow_track from flag → stored lock → empty default."""
+
+    if config.allow_track:
+        return config.allow_track
+    if old_lock is not None and old_lock.allow_track:
+        return old_lock.allow_track
+    return ()
 
 
 def _detect_tool(strategy: Any, project_root: Path) -> Detection:
