@@ -249,7 +249,7 @@ call.sh aperio db_query '{"connection": "default", "query": "SELECT * FROM table
 Each wired project has `ai-dev/projects-dev-notes/<project>/local-dev/project.env`:
 
 ```bash
-# Auto-populated by install.sh
+# Auto-populated by ai-dev init
 AIDEV_PROJECT=listomenu-api
 AIDEV_REPO_PATH=/home/lemys/projects/personal/kamansoft/listomenu-api
 AIDEV_PROFILE=compose-app
@@ -290,8 +290,8 @@ AIDEV_INDEX_EXCLUDES_EXTRA=secrets/,.env.local,custom-secrets/
 
 ### 1. New Project Setup
 ```bash
-# 1. Wire project to ai-dev (creates symlinks, project.env)
-ai-dev/dev-tools/core/bin/install.sh
+# 1. Wire project to ai-dev (creates symlinks, project.env, compose override)
+ai-dev init --yes --profile compose-app --language nestjs-typescript --tools copilot
 
 # 2. Start vector stack (once per machine)
 ai-dev/dev-tools/vector/bin/up.sh
