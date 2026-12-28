@@ -142,7 +142,10 @@ Options (apply to every command that takes them):
 | `--components agents,skills,rules,hooks,mcp,commands` | comma-separated components to install |
 | `--profile X` | force the project profile (compose-app, terraform, library, node, python, php, plain) |
 | `--language Y` | force the language (nestjs-typescript, typescript, python, php, none) |
-| `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is to commit them |
+| `--gitignore[=local\|shared]` | exclude installed files from git (local = `.git/info/exclude`, shared = `.gitignore`); default is now local exclusion |
+| `--allow-track PATH` | remove a specific installed artifact path or folder prefix from the git-exclude block; repeatable; stored in the lock and re-applied on `update` |
+| `--untrack PATH` | remove an installed artifact from git (`git rm --cached`) and add it to the git-exclude block; repeatable; requires confirmation unless `--yes` |
+| `--untrack-all` | untrack all ai-dev-installed files from git at once, then exclude them all |
 | `--track-notes {yes,no}` | mark/unmark the story-notes folder for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
 | `--track-ai-dev {yes,no}` | mark/unmark the rest of `ai-dev/` for git tracking (default: tracked; excluded via `.git/info/exclude` when no) |
 | `--yes` | accept confirmations; run non-interactively |
