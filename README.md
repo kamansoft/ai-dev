@@ -212,7 +212,7 @@ ai-dev <command> [options]
   doctor      python version, runtime path, toolkit version, guard self-test per dialect
 ```
 
-Options apply to every command that takes them: `--tools`, `--components`, `--profile`, `--language`, `--gitignore`, `--track-notes`, `--track-ai-dev`, `--yes`, `--dry-run`, `--json`, `--force`, `--theirs`, `--rewrite-jsonc`.
+Options apply to every command that takes them: `--tools`, `--components`, `--profile`, `--language`, `--gitignore`, `--allow-track`, `--untrack`, `--untrack-all`, `--track-notes`, `--track-ai-dev`, `--yes`, `--dry-run`, `--json`, `--force`, `--theirs`, `--rewrite-jsonc`.
 
 Exit codes: `0` ok · `1` drift/conflict · `2` refused or bad usage.
 
@@ -263,7 +263,7 @@ ai-dev has two layers: **tool-native config** (committed, travels with the code)
 
 **Key design decisions:**
 
-1. **Only what the tools read is tracked.** Each tool's own configuration files are rendered into the repo (they belong next to the code they govern). Machine state (runtime copy, state folder, backups) stays excluded.
+1. **Git-excluded by default.** Installed files are written to `.git/info/exclude` (machine-local, not committed). Use `--allow-track <path>` to selectively commit specific configuration paths. Machine state (runtime copy, state folder, backups) is always excluded.
 2. **Everything runs in Docker.** Builds, tests, and API calls run in containers — never on your host.
 3. **Self-contained.** Own names (`aidev-`), own network, own ports, own data. No dependency on any other toolkit.
 4. **One toolkit per repository.** The installer refuses a repository that is already wired to a different toolkit.

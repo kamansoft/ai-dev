@@ -99,6 +99,7 @@ class PlanMetadata:
     track_ai_dev: bool = True
     tools: tuple[str, ...] = ()
     components: tuple[str, ...] = ()
+    allow_track: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -321,6 +322,7 @@ class Planner:
             gitignore=getattr(context, "gitignore", "no"),
             track_notes=bool(getattr(context, "track_notes", True)),
             track_ai_dev=bool(getattr(context, "track_ai_dev", True)),
+            allow_track=tuple(getattr(context, "allow_track", ())),
             tools=_unique(tools),
             components=components,
         )

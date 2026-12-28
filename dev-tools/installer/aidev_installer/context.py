@@ -33,3 +33,4 @@ class InstallContext:
     options: Mapping[str, str]
     track_notes: bool = True
     track_ai_dev: bool = True
+    allow_track: tuple[str, ...] = ()

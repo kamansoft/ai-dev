@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,6 +57,7 @@ class InstallLock:
     artifacts: tuple[LockEntry, ...]
     track_notes: bool = True
     track_ai_dev: bool = True
+    allow_track: tuple[str, ...] = ()
 
 
 class LockStore:
@@ -105,6 +107,7 @@ class LockStore:
             "gitignore": lock.gitignore,
             "track_notes": lock.track_notes,
             "track_ai_dev": lock.track_ai_dev,
+            "allow_track": list(lock.allow_track),
             "tools": list(lock.tools),
             "components": list(lock.components),
             "artifacts": [entry.to_dict() for entry in lock.artifacts],
@@ -161,7 +164,7 @@ def lock_from_dict(data: Any) -> InstallLock:
         "components",
         "artifacts",
     }
-    optional = {"track_notes", "track_ai_dev"}
+    optional = {"track_notes", "track_ai_dev", "allow_track"}
     if not isinstance(data, dict):
         raise LockError("installation lock must be a JSON object")
     missing = expected - set(data)
@@ -191,6 +194,7 @@ def lock_from_dict(data: Any) -> InstallLock:
         components=_string_tuple(data["components"], "components"),
         track_notes=_bool(data.get("track_notes", True), "track_notes"),
         track_ai_dev=_bool(data.get("track_ai_dev", True), "track_ai_dev"),
+        allow_track=_allow_track_tuple(data.get("allow_track", []), "allow_track"),
         artifacts=tuple(_entry_from_dict(entry) for entry in artifacts),
     )
 
@@ -243,6 +247,21 @@ def _string_tuple(value: Any, name: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise LockError(f"{name} must be a list of strings")
     return tuple(value)
+
+
+def _allow_track_tuple(value: Any, name: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise LockError(f"{name} must be a list of strings")
+    result: list[str] = []
+    for item in value:
+        if not item:
+            raise LockError(f"{name} entries must not be empty strings")
+        if os.path.isabs(item):
+            raise LockError(f"{name} entries must not be absolute paths: {item!r}")
+        if ".." in Path(item).parts:
+            raise LockError(f"{name} entries must not contain '..': {item!r}")
+        result.append(item)
+    return tuple(result)
 
 
 def _bool(value: Any, name: str) -> bool:
