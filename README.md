@@ -19,6 +19,7 @@ Most teams configure their AI editor by hand, one person at a time. The result:
 
 ---
 
+
 ## What you get, in one glance
 
 | Before ai-dev | With ai-dev |
@@ -28,6 +29,24 @@ Most teams configure their AI editor by hand, one person at a time. The result:
 | AI work is lost or scattered across PRs | Every story gets its own notes folder: context, plans, logs, reports |
 | Host tooling runs package managers and tests on your machine | Everything runs in Docker — isolated, reproducible, never on your host |
 | Vector search, memory, MCP require separate setup | Built-in RAG system: code indexed into a vector database (Qdrant), queried via MCP — opt-in, works standalone without it |
+
+---
+## AI tool compatibility
+
+ai-dev renders the same three agents, skills, rules and guard policy into each tool's native configuration format. Not every tool supports every component: `commands` (slash commands) are only emitted for tools that have a native command concept.
+
+| Tool | ID | Agents | Skills | Rules | Hooks | MCP | Commands | Notes |
+|---|---|---|---|---|---|---|---|---|
+| GitHub Copilot | `copilot` | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | Skills at `.github/skills`; legacy `.vscode/mcp.json` optional |
+| Kilo Code | `kilo` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `.kilo/commands/`; permissions last-match-wins |
+| OpenCode | `opencode` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Only V2 schema emitted |
+| Antigravity | `antigravity` | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | Rules ≤ 24000 bytes; hook fails open |
+| Cursor | `cursor` | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | Planner/verifier tool restriction limited |
+| Claude Code | `claude` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Own `.claude/skills` copy |
+
+
+
+See [docs/installer-tools.md](docs/installer-tools.md) for the exact file paths per tool, guard dialects, limitations, and how to add a new tool.
 
 ---
 
@@ -252,6 +271,7 @@ ai-dev has two layers: **tool-native config** (committed, travels with the code)
 6. **Plan first.** No code before an approved plan; every action is logged.
 
 ---
+
 
 ## Where to go next
 
