@@ -1079,6 +1079,7 @@ erDiagram
 | --- | --- |
 | Rules for every agent session | [AGENTS.md](../AGENTS.md) |
 | Overview and five-command quick start | [README.md](../README.md) |
+| Detailed install/run/vector-stack quick start | [quickstart.md](quickstart.md) |
 | Step-by-step adoption | [adoption-guide.md](adoption-guide.md) |
 | Terms | [glossary.md](glossary.md) |
 | Add a language or standards pack | [add-a-standards-pack.md](add-a-standards-pack.md) |

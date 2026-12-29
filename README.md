@@ -4,9 +4,11 @@
 
 `ai-dev` gives every repository its own committed, tool-native AI configuration: three agents (planner, implementer, verifier), skills, guard hooks, MCP servers, and story notes — rendered into the configuration files each AI editor already reads. The configuration travels with the code, so every teammate gets the same kit.
 
+One command. Every tool. Every teammate.
+
 ---
 
-## The problem
+## Why ai-dev
 
 Most teams configure their AI editor by hand, one person at a time. The result:
 
@@ -17,8 +19,9 @@ Most teams configure their AI editor by hand, one person at a time. The result:
 
 `ai-dev` fixes all four. One command renders identical, enforced AI tooling into your repository — for every tool, every teammate.
 
----
+**Five minutes to wire a repo. Zero configuration drift after that.**
 
+---
 
 ## What you get, in one glance
 
@@ -31,6 +34,7 @@ Most teams configure their AI editor by hand, one person at a time. The result:
 | Vector search, memory, MCP require separate setup | Built-in RAG system: code indexed into a vector database (Qdrant), queried via MCP — opt-in, works standalone without it |
 
 ---
+
 ## AI tool compatibility
 
 ai-dev renders the same three agents, skills, rules and guard policy into each tool's native configuration format. Not every tool supports every component: `commands` (slash commands) are only emitted for tools that have a native command concept.
@@ -44,7 +48,7 @@ ai-dev renders the same three agents, skills, rules and guard policy into each t
 | Cursor | `cursor` | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | Planner/verifier tool restriction limited |
 | Claude Code | `claude` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Own `.claude/skills` copy |
 
-
+**Kilo Code, not Codex.** The `kilo` tool targets **Kilo Code** (https://kilocode.ai). There is no OpenAI Codex strategy in ai-dev; if you use Codex, select another supported tool.
 
 See [docs/installer-tools.md](docs/installer-tools.md) for the exact file paths per tool, guard dialects, limitations, and how to add a new tool.
 
@@ -80,6 +84,8 @@ ai-dev/dev-tools/data/bin/up.sh
 # 6. Build and start the application
 ./ai-dev/dev-tools/core/bin/run.sh up --build
 ```
+
+**For the complete step-by-step guide** — including how to install and configure the optional vector stack (Qdrant + aperio, semantic code search, memory, MCP) — see [docs/quickstart.md](docs/quickstart.md).
 
 ---
 
@@ -277,7 +283,8 @@ ai-dev has two layers: **tool-native config** (committed, travels with the code)
 
 | Document | What it covers |
 |---|---|
-| [docs/adoption-guide.md](docs/adoption-guide.md) | Step-by-step adoption: what you get, install, wire, run |
+| [docs/quickstart.md](docs/quickstart.md) | Step-by-step quick start: install, wire your repo, run the app, and install the vector stack |
+| [docs/adoption-guide.md](docs/adoption-guide.md) | Step-by-step adoption: what you get, install, wire, run, work a story, remove |
 | [docs/architecture.md](docs/architecture.md) | Full system design: players, concepts, network, story lifecycle, RAG vector stack, installer CLI |
 | [docs/installer-tools.md](docs/installer-tools.md) | What each AI tool receives, limitations, and the recipe for adding another |
 | [docs/packaging.md](docs/packaging.md) | npm packaging, vendor snapshot, versioning |
@@ -300,7 +307,7 @@ ai-dev/
 ├── config/              ai-dev.env, guards.conf, index-excludes.txt
 ├── agent-kit/           skills, instructions, agents, hooks, manifest.tsv
 ├── dev-tools/           core (installer, launchers, guards, report), data, vector, workbench
-├── docs/                adoption guide, glossary, standards pack guide
+├── docs/                quickstart, adoption guide, glossary, standards pack guide
 ├── registry/            ports.tsv per machine
 ├── examples/            three sample projects: NestJS, Python, PHP
 ├── projects-dev-notes/  one folder per wired project (git-ignored)
